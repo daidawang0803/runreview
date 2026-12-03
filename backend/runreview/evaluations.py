@@ -36,10 +36,12 @@ def research_catalog(spec_path: Path, results_dir: Path) -> dict:
     for path in (path for directory in directories for path in sorted(directory.glob("research-eval-*.json"))[-30:]):
         try:
             data = json.loads(path.read_bytes())
-            if data.get("dataset_version") in keys and keys[data["dataset_version"]] == data.get("dataset_hash") and digest(data) not in seen:
+            identity = tuple(data.get(key) for key in ("dataset_hash", "partition", "model", "prompt_version",
+                                                       "recorded_at", "annotation_version"))
+            if data.get("dataset_version") in keys and keys[data["dataset_version"]] == data.get("dataset_hash") and identity not in seen:
                 results.append(data)
-                seen.add(digest(data))
-        except (OSError, ValueError, AttributeError):
+                seen.add(identity)
+        except (OSError, ValueError, AttributeError, TypeError):
             continue
     results.sort(key=lambda item: (item["dataset_version"], item.get("recorded_at", "")), reverse=True)
     return {"version": latest["version"], "cases": latest["cases"],
