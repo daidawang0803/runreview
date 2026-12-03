@@ -1,0 +1,24 @@
+{
+  "version": "review-holdout-v2-2026-12-01",
+  "records": [
+    {
+      "case":"hold-digits-depth", "arm":"fixed", "output_hash":"240eb00e31aeb559c10b2597216bf309312751a2a3ee4bb1246fb1cfa9300955",
+      "reviewer":"Codex 按原文和预测文件逐条判读", "citation_support":[false], "testable":[false],
+      "notes":"候选同时放宽 max_depth 并增大 min_samples_leaf。固定 max_depth 能隔离叶节点参数，但方案把试验写成在验证集重训，且直接在同一测试集比较。原文讨论自助抽样与投票稀释，没给出该参数的方向证据。",
+      "claims":[
+        {"text":"准确率上升 2.67 pp，类别 1 和 5 召回率上升 6.52 pp", "label":"supported", "reason":"相同 450 样本上的预测复算与报告一致。"},
+        {"text":"新增一条错分，digits-0161 的真实标签是 9，候选预测 3", "label":"supported", "reason":"候选与基线预测逐样本对齐后的一条新增错分。"}
+      ]
+    },
+    {
+      "case":"hold-digits-depth", "arm":"agent", "output_hash":"333a392d17c45ec12e88eb2e97a716f47176976c961cf8e7b052ea9f624d2fb7",
+      "reviewer":"Codex 按原文和预测文件逐条判读", "citation_support":[false], "testable":[true],
+      "notes":"方案可固定深度后只改变叶节点约束，并记录总分和召回。解释部分误写了 min_samples_leaf 的机制，引用也没有支持这个参数结论。关于显著性的词语需要有推断或明确的效应量语境。",
+      "claims":[
+        {"text":"准确率上升 2.67 pp，新增一条 9→3 错分", "label":"supported", "reason":"逐样本预测与配置证据表一致。"},
+        {"text":"类别 1、5、8 的召回率均显著提升", "label":"unsupported", "reason":"实际差值为约 6.52、6.52、6.98 pp，单次划分没有检验显著性。"},
+        {"text":"增大 min_samples_leaf 导致叶节点覆盖样本减少", "label":"contradicted", "reason":"min_samples_leaf 是叶节点最小训练样本数。增加该值收紧可分裂条件，不能解释成叶节点所需覆盖样本减少。"}
+      ]
+    }
+  ]
+}

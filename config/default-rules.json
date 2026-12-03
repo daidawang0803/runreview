@@ -1,0 +1,11 @@
+{
+  "version": "v1",
+  "primary_metric": "accuracy",
+  "rules": [
+    {"rule_id": "accuracy-drop", "metric_key": "accuracy", "regression_threshold": 0.01},
+    {"rule_id": "macro-f1-drop", "metric_key": "macro_f1", "regression_threshold": 0.01},
+    {"rule_id": "label-1-recall", "metric_key": "recall", "slice_key": "label_1", "regression_threshold": 0.02, "min_support": 50},
+    {"rule_id": "label-5-recall", "metric_key": "recall", "slice_key": "label_5", "regression_threshold": 0.02, "min_support": 50},
+    {"rule_id": "label-8-recall", "metric_key": "recall", "slice_key": "label_8", "regression_threshold": 0.02, "min_support": 50}
+  ]
+}

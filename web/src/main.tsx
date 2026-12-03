@@ -1,0 +1,468 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { api, json, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
+import { EvaluationPage } from "./evaluation-page";
+import { ArchitectureSection, MetricSummary } from "./report-sections";
+import { SampleReviewSection } from "./sample-review";
+import { ResearchWorkspace } from "./research-workspace";
+import { MetricDefinitions, PaperComparisons } from "./research-metrics";
+import { ResearchDiagnosis } from "./research-diagnosis";
+import "./styles.css";
+
+const states: Record<string, string> = {
+  queued: "等待执行", running: "执行中", retry_wait: "等待重试", finished: "报告已生成", failed: "执行失败",
+  comparable: "同划分可比较", incompatible: "不可直接比较", unverified: "待核实",
+  rules_only: "规则报告", agent_enriched: "含 Agent 调查", rules_fallback: "已降级为规则报告",
+  research_enriched: "含论文诊断", research_diagnosis: "研究诊断",
+  pending_review: "待审核", approved: "已审核",
+  compare: "指标比较", investigate: "证据调查", publish: "报告发布",
+  triggered: "达到阈值", clear: "阈值内", unavailable: "缺失或不可用", observed: "已记录",
+};
+const eventNames: Record<string, string> = {
+  queued: "加入队列", claimed: "Worker 领取任务", lease_reclaimed: "新 Worker 接管",
+  checkpoint_committed: "检查点已提交", investigation_trace: "调查记录",
+  rules_fallback: "切换到规则报告", report_published: "报告已发布", approval_changed: "审核状态更新",
+};
+const terminal = new Set(["finished", "failed"]);
+const human = (value: unknown) => value == null ? "—" : states[String(value)] || String(value);
+const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const date = (value: string | null) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—";
+const metricTitle = (value: string) => ({ accuracy: "准确率", macro_f1: "Macro F1", weighted_f1: "Weighted F1",
+  recall: "召回率", precision: "宏平均精确率", rmse: "RMSE", faithfulness: "忠实度",
+  hallucination_rate: "无依据断言率" })[value] || value;
+const pct = (value: string) => `${(Number(value) * 100).toFixed(2)}%`;
+type Page = "workspace" | "runs" | "history" | "settings" | "review" | "evaluations";
+
+function readRoute(): { page: Page; reviewId: string } {
+  const [page, id] = window.location.hash.slice(1).split("/");
+  if (page === "review" && id) return { page, reviewId: id };
+  return { page: page === "history" || page === "settings" || page === "evaluations" || page === "runs" ? page : "workspace", reviewId: "" };
+}
+
+function Badge({ value, children }: { value: string; children?: ReactNode }) {
+  return <span className={`badge ${value}`}>{children ?? human(value)}</span>;
+}
+
+function App() {
+  const [route, setRoute] = useState(readRoute);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [current, setCurrent] = useState(localStorage.getItem("runreview-project") || "digits");
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [history, setHistory] = useState<Row[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [newProject, setNewProject] = useState(false);
+  const base = `/projects/${encodeURIComponent(current)}`;
+  const refreshData = () => setRefresh(value => value + 1);
+
+  useEffect(() => {
+    const update = () => setRoute(readRoute);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      setBusy(true);
+      setError("");
+      try {
+        const list = await api<Project[]>("/projects");
+        if (!mounted) return;
+        setProjects(list);
+        if (!list.some(item => item.id === current)) {
+          if (list.length) setCurrent(list[0].id);
+          return;
+        }
+        const [available, recent] = await Promise.all([api<Run[]>(base + "/runs"), api<Row[]>(base + "/reviews")]);
+        if (mounted) { setRuns(available); setHistory(recent); }
+      } catch (failure) {
+        if (mounted) setError(message(failure));
+      } finally {
+        if (mounted) setBusy(false);
+      }
+    }
+    void load();
+    return () => { mounted = false; };
+  }, [base, current, refresh, route.page]);
+
+  function chooseProject(id: string, page: "workspace" | "runs" = "workspace") {
+    setCurrent(id);
+    localStorage.setItem("runreview-project", id);
+    setRuns([]);
+    setHistory([]);
+    window.location.hash = page;
+    refreshData();
+  }
+
+  async function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const payload = new FormData(event.currentTarget);
+    try {
+      const project = await api<{ project_id: string }>("/projects", json("POST", Object.fromEntries(payload)));
+      setNewProject(false);
+      chooseProject(project.project_id, "runs");
+    } catch (failure) { setError(message(failure)); }
+  }
+
+  return <div className="frame">
+    <aside className="rail">
+      <a className="brand" href="#workspace"><span className="brand-icon" aria-hidden="true">R</span>RunReview</a>
+      <div className="project-control">
+        <label htmlFor="project-picker">当前项目</label>
+        <select id="project-picker" value={current} onChange={event => chooseProject(event.target.value)}>
+          {projects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
+        </select>
+        <button className="quiet" onClick={() => setNewProject(value => !value)}>{newProject ? "取消新建" : "新建项目"}</button>
+        {newProject && <form onSubmit={createProject} className="project-form">
+          <label>项目 ID<input name="project_id" required pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}" /></label>
+          <label>项目名称<input name="name" required maxLength={150} /></label>
+          <button className="primary">创建项目</button>
+        </form>}
+      </div>
+      <nav aria-label="工作台">
+        <a href="#workspace" aria-current={route.page === "workspace" ? "page" : undefined}>科研工作台</a>
+        <a href="#history" aria-current={["history", "review"].includes(route.page) ? "page" : undefined}>复盘记录</a>
+        <a href="#evaluations" aria-current={route.page === "evaluations" ? "page" : undefined}>Agent 评测</a>
+        <details open={route.page === "runs" || route.page === "settings"}>
+          <summary>高级设置</summary>
+          <a href="#runs" aria-current={route.page === "runs" ? "page" : undefined}>实验与导入</a>
+          <a href="#settings" aria-current={route.page === "settings" ? "page" : undefined}>规则与调度</a>
+        </details>
+      </nav>
+    </aside>
+    <main className="workspace">
+      <header className="mast"><span>{projects.find(project => project.id === current)?.name || current}</span>
+        <button className="quiet" onClick={refreshData} disabled={busy}>刷新</button>
+      </header>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {route.page === "workspace" && <ResearchWorkspace key={refresh} current={current} onConnect={chooseProject} />}
+      {route.page === "runs" && <ExperimentPage key={current} base={base} runs={runs} onImported={refreshData} />}
+      {route.page === "history" && <History rows={history} runs={runs} loading={busy} />}
+      {route.page === "review" && <ReviewPage key={`${current}/${route.reviewId}`} base={base} id={route.reviewId} />}
+      {route.page === "settings" && <SettingsPage key={current} base={base} runs={runs} />}
+      {route.page === "evaluations" && <EvaluationPage key={refresh} />}
+    </main>
+  </div>;
+}
+
+function ExperimentPage({ base, runs, onImported }: { base: string; runs: Run[]; onImported: () => void }) {
+  const [old, setOld] = useState("");
+  const [next, setNext] = useState("");
+  const [mode, setMode] = useState("default");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [action, setAction] = useState("");
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const predictions = data.get("predictions");
+    if (predictions instanceof File && !predictions.size) data.delete("predictions");
+    setAction("upload");
+    setError("");
+    try {
+      const result = await api<{ run_id: string }>(base + "/runs", { method: "POST", body: data });
+      setStatus(`已导入 ${result.run_id}`);
+      form.reset();
+      onImported();
+    } catch (failure) { setError(message(failure)); }
+    finally { setAction(""); }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAction("review");
+    setError("");
+    try {
+      const result = await api<{ review_id: string }>(
+        base + "/reviews", json("POST", { baseline_id: old, candidate_id: next, mode }),
+      );
+      window.location.hash = `review/${result.review_id}`;
+    } catch (failure) { setError(message(failure)); }
+    finally { setAction(""); }
+  }
+
+  return <>
+    <h1>实验工作台</h1>
+    {(error || status) && <div className={`notice ${error ? "error" : ""}`} role={error ? "alert" : "status"}>{error || status}</div>}
+    <div className="split">
+      <form className="panel flow" onSubmit={upload}>
+        <h2>导入实验</h2>
+        <label>运行清单 <small>run.json</small><input type="file" name="run" accept=".json" required /></label>
+        <label>逐样本预测 <small>清单声明时随包上传</small><input type="file" name="predictions" accept=".jsonl" /></label>
+        <button className="primary" disabled={!!action}>{action === "upload" ? "导入中…" : "导入运行"}</button>
+      </form>
+      <form className="panel flow" onSubmit={submit}>
+        <h2>发起复盘</h2>
+        <RunSelect label="基线实验" value={old} onChange={setOld} runs={runs} />
+        <RunSelect label="候选实验" value={next} onChange={setNext} runs={runs} />
+        <label>调查方式<select value={mode} onChange={event => setMode(event.target.value)}>
+          <option value="default">按需调查</option><option value="rules">仅规则</option>
+        </select></label>
+        <button className="primary" disabled={!!action || !old || !next || old === next}>生成复盘</button>
+      </form>
+    </div>
+    <section className="panel listing">
+      <div className="panel-title"><h2>已导入运行</h2><span className="count">{runs.length}</span></div>
+      {runs.length === 0 ? <p className="muted empty">导入两次实验后可以发起比较。</p> : <div className="scroll"><table>
+        <thead><tr><th>运行</th><th>模型</th><th>测试样本</th><th>划分指纹</th><th>整体指标</th></tr></thead>
+        <tbody>{runs.map(run => <tr key={run.id}><td><code>{run.run_id}</code></td><td>{run.model}</td><td>{run.test_n}</td>
+          <td><code>{run.split_fingerprint?.digest.slice(0, 12) || "—"}</code></td>
+          <td className="numeric">{run.metrics.accuracy != null ? `准确率 ${pct(run.metrics.accuracy)}` : run.metrics.rmse != null ? `RMSE ${Number(run.metrics.rmse).toFixed(2)}` : "—"}</td></tr>)}</tbody>
+      </table></div>}
+    </section>
+  </>;
+}
+
+function RunSelect({ label, value, onChange, runs }: {
+  label: string; value: string; onChange: (id: string) => void; runs: Run[];
+}) {
+  return <label>{label}<select value={value} required onChange={event => onChange(event.target.value)}>
+    <option value="">请选择运行</option>
+    {runs.map(run => <option key={run.id} value={run.id}>{run.run_id}</option>)}
+  </select></label>;
+}
+
+function History({ rows, runs, loading }: { rows: Row[]; runs: Run[]; loading: boolean }) {
+  const names = new Map(runs.map(run => [run.id, run.run_id]));
+  return <><h1>复盘记录</h1><section className="panel listing">
+    {rows.length === 0 ? <p className="empty muted">{loading ? "正在加载…" : "当前项目还没有复盘记录。"}</p> :
+      <div className="scroll"><table><thead><tr><th>实验对</th><th>规则</th><th>状态</th><th>提交时间</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.id}><td><a href={`#review/${row.id}`}>{names.get(row.baseline_id) || row.baseline_id} → {names.get(row.candidate_id) || row.candidate_id}</a></td>
+          <td>v{row.rule_version}</td><td><Badge value={row.status} /></td><td>{date(row.created_at)}</td></tr>)}</tbody>
+      </table></div>}
+  </section></>;
+}
+
+function ReviewPage({ base, id }: { base: string; id: string }) {
+  const [review, setReview] = useState<Review | null>(null);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState<Evidence | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [approving, setApproving] = useState(false);
+  const [ruleVersion, setRuleVersion] = useState<Rules | null>(null);
+  const path = `${base}/reviews/${id}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const reload = async () => {
+      try {
+        const result = await api<Review>(path, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setReview(result);
+        setError("");
+        if (!terminal.has(result.execution_status)) timer = window.setTimeout(reload, 1600);
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          setError(message(failure));
+          timer = window.setTimeout(reload, 4000);
+        }
+      }
+    };
+    void reload();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [path, revision]);
+
+  async function openEvidence(id: string) {
+    try { setSelected(await api<Evidence>(`${path}/evidence/${id}`)); }
+    catch (failure) { setError(message(failure)); }
+  }
+
+  async function showRules(version: string) {
+    try { setRuleVersion(await api<Rules>(`${base}/rules?version=${version.slice(1)}`)); }
+    catch (failure) { setError(message(failure)); }
+  }
+
+  async function approve() {
+    setApproving(true);
+    try {
+      await api(path + "/approval", json("PUT", { status: "approved" }));
+      setRevision(value => value + 1);
+    } catch (failure) { setError(message(failure)); }
+    finally { setApproving(false); }
+  }
+
+  const report = review?.report;
+  return <>
+    <a className="back" href="#history">← 返回复盘记录</a>
+    <h1>复盘详情</h1>
+    {error && <div className="notice error" role="alert">{error}</div>}
+    {!review ? <p role="status">正在读取复盘…</p> : <>
+      <section className="result-intro panel" aria-label="复盘摘要">
+        <div className="result-text">
+          <div className="badges"><Badge value={review.execution_status} />
+            {review.comparison_status && <Badge value={review.comparison_status} />}
+            {report && <Badge value={report.report_mode} />}
+          </div>
+          <h2>{report?.summary || (review.failure_code ? `执行失败 · ${review.failure_code}` : `当前步骤 · ${human(review.step)}`)}</h2>
+          {report && <p><code>{report.baseline_run}</code> → <code>{report.candidate_run}</code></p>}
+          {report?.reproduced_method && <p className="muted">基线是按本项目协议记录的论文复现 · {report.reproduced_method}</p>}
+          {review.fallback_reason && <p className="warning">降级原因 · {review.fallback_reason}</p>}
+        </div>
+        <div className="result-actions">
+          <button onClick={() => showRules(review.rules_version)}>规则 {review.rules_version}</button>
+          {report && (review.approval_status === "approved" ? <Badge value="approved" /> :
+            <button className="primary" onClick={approve} disabled={approving}>标记已审核</button>)}
+        </div>
+      </section>
+      {report && <ArchitectureSection architecture={report.architecture} targets={report.metric_digest?.targets || []} />}
+      <div className="review-layout">
+        <div className="flow">
+          {report && <section className="panel listing">
+            <div className="panel-title"><h2>指标与证据</h2></div>
+            {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围。详情见下方发现。</p> :
+              <div className="scroll"><table><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>差值</th><th>判定</th></tr></thead>
+                <tbody>{report.checks.map(check => <CheckRow key={check.evidence_id} check={check} view={openEvidence} />)}</tbody>
+              </table></div>}
+            {report.metric_digest && <MetricSummary digest={report.metric_digest} profile={review.model_profile}
+              view={report.architecture?.candidate} openEvidence={openEvidence} />}
+            {(review.comparison_status !== "comparable" || report.checks.some(check =>
+              ["accuracy", "macro_f1", "recall", "faithfulness", "hallucination_rate"].includes(check.metric))) &&
+              <SampleReviewSection path={path} checks={report.checks} />}
+            {!!report.metric_definitions?.length && <MetricDefinitions specs={report.metric_definitions} />}
+          </section>}
+          {!!report?.paper_comparisons?.length && <PaperComparisons rows={report.paper_comparisons} base={base} />}
+          {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence} />}
+          {report && <section className="panel listing" aria-label="发现与下一步">
+            <div className="panel-title"><h2>发现与下一步</h2></div>
+            <ul className="findings">{report.findings.map((item, index) => <li key={index}>
+              <span className="muted">{item.origin === "rule" ? "规则" : "调查"}</span>
+              <p>{item.message}</p>
+              <div className="inline">{item.evidence_ids.map((evidenceId, i) =>
+                <button className="quiet" key={evidenceId} onClick={() => openEvidence(evidenceId)}>查看证据 {i + 1}</button>)}</div>
+            </li>)}</ul>
+            {report.next_actions.length > 0 && <ol className="actions">{report.next_actions.map(action => <li key={action}>{action}</li>)}</ol>}
+          </section>}
+        </div>
+        <section className="panel timeline">
+          <div className="panel-title"><h2>执行时间线</h2></div>
+          <p className="muted">模型调用 <strong>{review.model_calls}</strong></p>
+          {review.model_profile && <p className="muted model-meta">
+            {review.model_profile.provider === "off" ? "仅规则" : <>{review.model_profile.provider === "fake" ? "本地模拟" : "真实模型"} · <code>{review.model_profile.model}</code></>}
+            {!!report?.investigation?.usage_reported_calls && <span>用量 {report.investigation.input_tokens.toLocaleString()} 输入 / {report.investigation.output_tokens.toLocaleString()} 输出 Token</span>}
+          </p>}
+          <ol>{review.events.map(item => <li key={item.id}>
+            <strong>{eventNames[item.type] || human(item.type)}</strong>
+            {Object.keys(item.details).length > 0 && <span>{Object.entries(item.details).map(([, value]) => human(value)).join(" · ")}</span>}
+            <time dateTime={item.created_at}>{date(item.created_at)}</time>
+          </li>)}</ol>
+        </section>
+      </div>
+    </>}
+    {selected && <Modal title="查看证据" onClose={() => setSelected(null)}>
+      <ul className="sources">{selected.sources.map((source, i) => <li key={i}>
+        <strong>{source.side === "baseline" ? "基线" : "候选"} · {source.run_id}</strong>
+        <code>{source.path}</code><span className="muted">{source.provenance === "predictions" ? "逐样本预测已复算" : "来自运行清单"}</span>
+        {source.artifact_sha256 && <code className="muted">SHA-256 {source.artifact_sha256}</code>}
+      </li>)}</ul>
+      {selected.kind === "metric_delta" && <div className="inline">
+        {(["baseline", "candidate"] as const).map(side => {
+          const calculation = selected.data[side + "_measurement"] as Check["baseline_measurement"];
+          return calculation && <div key={side}>
+            <strong>{side === "baseline" ? "基线" : "候选"}计算</strong>
+            <p>{Number(calculation.numerator).toLocaleString("zh-CN", { maximumFractionDigits: 5 })} ÷ {calculation.denominator} · 样本 {calculation.support}</p>
+          </div>;
+        })}
+      </div>}
+      <pre>{JSON.stringify(selected.data, null, 2)}</pre>
+    </Modal>}
+    {ruleVersion && <Modal title={`规则 ${ruleVersion.config.version}`} onClose={() => setRuleVersion(null)}>
+      <p>主指标 · {metricTitle(ruleVersion.config.primary_metric)}</p>
+      <pre>{JSON.stringify(ruleVersion.config.rules, null, 2)}</pre>
+    </Modal>}
+  </>;
+}
+
+function CheckRow({ check, view }: { check: Check; view: (id: string) => void }) {
+  const format = (value: string | null, count: number | null, support: number | null) =>
+    value == null ? "—" : check.delta_unit === "pp"
+      ? `${pct(value)}${count != null && support != null ? ` (${count}/${support})` : ""}`
+      : Number(value).toFixed(3);
+  return <tr><td><button className="text-link" onClick={() => view(check.evidence_id)}>
+    {metricTitle(check.metric)}{check.slice_key && <small>{check.slice_label || check.slice_key}</small>}
+  </button></td><td className="numeric">{format(check.baseline, check.baseline_count, check.baseline_support)}</td>
+    <td className="numeric">{format(check.candidate, check.candidate_count, check.candidate_support)}</td>
+    <td className="numeric">{check.delta_display != null ? `${Number(check.delta_display) > 0 ? "+" : ""}${Number(check.delta_display).toFixed(2)}${check.delta_unit === "pp" ? " pp" : ""}` : "—"}</td>
+    <td><Badge value={check.status} />{check.support_status && <small className="substatus">{check.support_status === "low_support" ? "低样本" : "样本量未知"}</small>}</td>
+  </tr>;
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return <dialog ref={element => { if (element && !element.open) element.showModal(); }}
+    aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header className="panel-title"><h2 id="dialog-title">{title}</h2><button onClick={onClose}>关闭</button></header>
+    {children}
+  </dialog>;
+}
+
+function SettingsPage({ base, runs }: { base: string; runs: Run[] }) {
+  const [rules, setRules] = useState<Rules | null>(null);
+  const [schedule, setSchedule] = useState<Schedule>(null);
+  const [baseline, setBaseline] = useState("");
+  const [interval, setInterval] = useState(60);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([api<Rules>(base + "/rules"), api<Schedule>(base + "/schedule")])
+      .then(([ruleData, scheduleData]) => {
+        if (!mounted) return;
+        setRules(ruleData); setSchedule(scheduleData);
+        if (scheduleData) { setBaseline(scheduleData.baseline_id); setInterval(scheduleData.interval_seconds); }
+      }).catch(failure => { if (mounted) setError(message(failure)); });
+    return () => { mounted = false; };
+  }, [base]);
+
+  async function saveRules(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!rules) return;
+    setError("");
+    try {
+      const saved = await api<Rules>(base + "/rules", json("PUT", { expected_version: rules.active_version, config: rules.config }));
+      setRules(saved);
+      setNotice(`规则 v${saved.active_version} 已启用`);
+    } catch (failure) { setError(message(failure)); }
+  }
+
+  async function scheduleReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      const saved = await api<Schedule>(base + "/schedule", json("PUT", { baseline_id: baseline, interval_seconds: interval }));
+      setSchedule(saved);
+      setNotice("复盘周期已保存");
+    } catch (failure) { setError(message(failure)); }
+  }
+
+  return <><h1>规则与调度</h1>
+    {(error || notice) && <div className={`notice ${error ? "error" : ""}`} role={error ? "alert" : "status"}>{error || notice}</div>}
+    <div className="split settings">
+      <form className="panel flow" onSubmit={saveRules}>
+        <div className="panel-title"><h2>复盘规则</h2>{rules && <Badge value="rules_only">v{rules.active_version}</Badge>}</div>
+        {rules && rules.config.rules.map((rule, index) => <label key={rule.rule_id}>
+          {metricTitle(rule.metric_key)} {rule.slice_key || ""}<small>回归阈值（率以小数输入，0.02 表示 2 pp）</small>
+          <input type="number" min="0.0001" step="any" value={rule.regression_threshold}
+            onChange={event => setRules({
+              ...rules, config: { ...rules.config, rules: rules.config.rules.map((item, i) =>
+                i === index ? { ...item, regression_threshold: event.target.value } : item) },
+            })} required />
+        </label>)}
+        <button className="primary" disabled={!rules}>保存为新版本</button>
+      </form>
+      <form className="panel flow" onSubmit={scheduleReview}>
+        <h2>定时复盘</h2>
+        <RunSelect label="定时基线" value={baseline} onChange={setBaseline} runs={runs} />
+        <label>检查间隔（秒）<input type="number" min="5" max="86400" value={interval} required
+          onChange={event => setInterval(Number(event.target.value))} /></label>
+        {schedule && <p className="muted">最后检查 · {date(schedule.last_checked_at)}<br />上次创建 · {schedule.last_created_count ?? "—"}</p>}
+        <button className="primary" disabled={!baseline}>保存调度</button>
+      </form>
+    </div>
+  </>;
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

@@ -1,0 +1,105 @@
+# RunReview
+
+RunReview 是一个本地科研工作台。连接现有项目目录后，它会发现新实验，复算指标、核对论文基线的口径，并把可验证的下一步实验链接到本项目证据和论文页码。后台 Worker 负责执行和恢复，研究者可以在网页里复查每一条建议。
+
+## 本地启动
+
+在项目目录执行，首次启动会下载依赖和镜像。
+
+```text
+docker compose up --build --wait --wait-timeout 120
+```
+
+打开 [本地工作台](http://127.0.0.1:8787)。数据库使用 Compose 内部网络。默认模型是可复现的模拟提供方。可在 `.env` 设置 `RUNREVIEW_PORT`，示例配置见 `.env.example`。
+
+## 连接自己的科研项目
+
+在 `.env` 把 `RUNREVIEW_PROJECTS_DIRECTORY` 指向容纳科研项目的本机父目录，例如 `D:/Research`。启动后点「科研工作台 → 连接项目目录」，选择已有项目。Compose 默认挂载本仓库的 `research-workspaces`。
+
+```text
+研究项目/
+  project/profile.toml        研究问题、项目指令、主要指标、约束和已保存的基线 ID
+  project/context.md          研究背景和已有尝试
+  project/revisions/          自动保留的设定和笔记版本
+  project/wiki/               已确认的方法卡与实验状态
+  papers/*.pdf                参考论文
+  papers/baselines.json       需要对照的原文指标、页码和评估口径
+  experiments/<run>/          训练或评估流水线输出
+```
+
+首连补齐缺失的三个主目录，已有文件保留。上传一次 PDF 到 `papers/` 就能在项目里看到它。实验只要写入一个独立子目录，支持 `run.json`、`result.json`、`result.csv`，以及从完成的 MLflow run 导出。把结果清单放在预测文件之后写入，工作台会自动同步。`result.csv` 使用一行结果，指标列用 `metric_` 前缀；缺少划分、数据快照或评估协议时，报告列出待核实项。完整目录契约和复现命令见[科研工作台演示](docs/RESEARCH.md)。
+
+在首页「编辑研究设定」保存研究问题和主要指标。同步第一份可信的运行后，点「保存为项目基线」。以后每次复盘选择「本次候选」，新实验出现后基线仍保留。点「生成 Agent 复盘」调查错分、配置和论文，或点「仅对比指标」查看确定性结果。
+
+Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL 全文索引和 pgvector 共同检索。项目授权后才发送诊断片段到已配置的模型服务。论文线索通过引用定位和第二次内容核验后才出现在建议里，证据不足则显示带指标出处的待验证问题。按「个人偏好」确认保存的文字由 Mem0 OSS 按当前浏览器档案隔离，并可跨当前浏览器连接的项目复用。
+
+论文报告值优先展示原值。有已核实的同数据集和同指标定义时，工作台可给参考差值，并保留论文协议。只有同划分、同评估口径的本地运行可生成正式差值。分类指标可逐样本复算，问答任务按已判读的陈述分别计算上下文忠实度与无依据断言率。
+
+## 查看模型结构与多项目样例
+
+在已有 Compose 栈中运行 `docker compose exec -T api python scripts/seed_demos.py`。它在本机训练公共 Digits、Wine 和 Diabetes 样例，并导入实验和排队生成规则报告。启动后从「当前项目」切换项目，再打开「复盘记录」。配置真实模型后，可以用 `--live-report` 给 Digits 样例生成真实调查报告。
+
+报告上方的结构图读取 `run.json` 中可选的 `architecture`（`nodes`、`edges`）。节点包含 `id`、`label`、`kind` 和可选的 `parameter_keys`，有向边包含 `source`、`target`。组件须先声明，参数差异需通过双侧证据校验，才能在图上标成待复核。导出未提供结构的实验也可以正常导入。指标总结可由模型编排经核验的要点，后端负责生成带证据出处的陈述。
+
+分类报告的「逐样本错分复核」读取两侧已保存的 `predictions.jsonl`，按样本 ID 和真实标签对齐。可以切换查看新增错分和已纠正样本，并查看哪些错误预测类别的数量净增加。公开 Digits 样例会显示核验过的数据集原图，其他数据仍可查看标签和预测。打开历史报告会从原有预测文件计算这部分，无需再次调用模型。
+
+## 跑通第一份报告
+
+先创建项目下的 `artifacts` 目录，再生成公开 Digits 样例并复制到项目目录。这些实验使用固定划分下的真实训练结果。[scikit-learn Digits 数据](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html)
+
+```text
+docker compose exec -T api python scripts/generate_digits.py --output /tmp/digits
+docker compose cp api:/tmp/digits ./artifacts/digits
+```
+
+1. 在 **Digits 分类复盘** 项目导入 `forest-leaf5` 和 `forest-full`。每次选择该目录下的 `run.json` 和 `predictions.jsonl`。
+2. 以 `forest-leaf5` 为基线，`forest-full` 为候选，选择「按需调查」并生成复盘。准确率上升，类别 1 和 5 的召回触发提醒。
+3. 点击指标查看分子、分母、来源字段和预测文件哈希。在执行时间线查看工具调用，最后标记已审核。
+4. 用相同实验对选择「仅规则」可生成另一份报告。用 `forest-other-split` 作为候选可看到划分不匹配报告，模型调用为零。
+
+导入其他项目时，清单的 `project_id` 应与项目选择一致。只导入聚合值也可以生成报告，证据会显示数值来自运行清单。
+
+## 命令行和测试
+
+使用 Python 3.12 和 Node 24。测试库使用一个独立的 Compose 项目。下面的 DSN 只指向该项目的临时数据库。
+
+```text
+python -m pip install -e ".[server,research,dev]"
+python -m pytest -q -m "not postgres"
+python scripts/generate_digits.py
+runreview compare artifacts/digits/forest-leaf5 artifacts/digits/forest-full --format text
+docker compose -p runreview-tests up -d db migrate
+docker compose -p runreview-tests run --rm -e RUNREVIEW_TEST_DATABASE_URL=postgresql+psycopg://runreview:runreview@db:5432/runreview api python -m pytest -q
+docker compose -p runreview-tests down
+```
+
+浏览器端到端验收从 `web` 目录运行。默认连接 8787，`RUNREVIEW_WEB_URL` 可指定其他地址。
+
+```text
+npm ci
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
+验证模拟超时时设置 `RUNREVIEW_MODEL=fake-timeout`，运行 `docker compose up -d --force-recreate api worker web`。浏览器测试加上 `RUNREVIEW_EXPECT_FALLBACK=1` 并选取 `--grep "import runs"`。
+
+## Agent 评测
+
+默认打开科研诊断评测。该页从 `artifacts/research-eval-*.json` 加载固定开发集和保留集的实测、逐条判读和版本。命令及每个分母见[科研工作台演示](docs/RESEARCH.md)。原来的 24 条模拟复盘场景仍可从同页的「原版复盘评测」打开。
+
+```text
+python evals/run.py --provider fake --output artifacts/eval-fake.json
+python evals/run.py --provider fake --split holdout --output artifacts/eval-holdout-fake.json
+```
+
+评测复用同一组实验、规则和工具，比较纯规则、固定清单和按需 Agent。模拟评测的测试范围和结果见[评测记录](docs/EVALUATION.md)。
+工作台的「Agent 评测」列出每个合成场景、预期发现和输出约束。Compose 从 `artifacts` 读取已生成的对照结果，打开网页本身不会触发评测调用。
+
+真实模型使用 OpenAI 兼容的 Chat Completions 接口。获得授权后，通过本地环境配置 `RUNREVIEW_MODEL_PROVIDER=openai`、`RUNREVIEW_MODEL`、`RUNREVIEW_MODEL_API_KEY` 以及供应商要求的 `RUNREVIEW_MODEL_BASE_URL`。运行 `python evals/run.py --provider openai --split holdout --output artifacts/eval-real.json` 会发起真实模型调用。服务端持久化每次复盘的请求次数，单次复盘最多 4 次模型请求和 4 次工具调用。
+
+## 恢复演示和实现边界
+
+[演示说明](docs/DEMO.md)包含恢复命令、定时演示和规则版本对照。[实施进度](docs/PROGRESS.md)记录每个里程碑的验收结果。
+
+浏览器关闭后，后台服务在线时照常工作。主机停机期间调度暂停，服务启动后从 PostgreSQL 里的检查点恢复。复盘的最终报告只有一份，崩溃时尚未提交的模型响应可能触发再次请求。低样本和阈值是提示，稳定性仍需复核。

@@ -1,0 +1,79 @@
+x-backend: &backend
+  build: .
+  image: runreview-backend:1.0
+
+x-runtime: &runtime
+  DATABASE_URL: postgresql+psycopg://runreview:runreview@db:5432/runreview
+  RUNREVIEW_MODEL_PROVIDER: ${RUNREVIEW_MODEL_PROVIDER:-fake}
+  RUNREVIEW_MODEL: ${RUNREVIEW_MODEL:-fake-v1}
+  RUNREVIEW_MODEL_BASE_URL: ${RUNREVIEW_MODEL_BASE_URL:-https://api.openai.com/v1}
+
+services:
+  db:
+    image: runreview-postgres:17-vector
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    environment:
+      POSTGRES_DB: runreview
+      POSTGRES_USER: runreview
+      POSTGRES_PASSWORD: runreview
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "runreview", "-d", "runreview"]
+      interval: 2s
+      timeout: 4s
+      retries: 20
+  migrate:
+    <<: *backend
+    environment: *runtime
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *backend
+    environment:
+      <<: *runtime
+      RUNREVIEW_WORKSPACE_ROOT: /research-workspaces
+      RUNREVIEW_EMBEDDING_MODEL: ${RUNREVIEW_EMBEDDING_MODEL:-text-embedding-v4}
+      RUNREVIEW_MODEL_API_KEY: ${RUNREVIEW_MODEL_API_KEY:-}
+      MEM0_TELEMETRY: 'false'
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - ${RUNREVIEW_PROJECTS_DIRECTORY:-./research-workspaces}:/research-workspaces
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+  worker:
+    <<: *backend
+    environment:
+      <<: *runtime
+      RUNREVIEW_MODEL_API_KEY: ${RUNREVIEW_MODEL_API_KEY:-}
+      RUNREVIEW_LEASE_SECONDS: ${RUNREVIEW_LEASE_SECONDS:-60}
+      RUNREVIEW_MODEL_TIMEOUT: ${RUNREVIEW_MODEL_TIMEOUT:-25}
+      RUNREVIEW_WORKSPACE_ROOT: /research-workspaces
+      RUNREVIEW_EMBEDDING_MODEL: ${RUNREVIEW_EMBEDDING_MODEL:-text-embedding-v4}
+    volumes:
+      - ${RUNREVIEW_PROJECTS_DIRECTORY:-./research-workspaces}:/research-workspaces:ro
+    command: ["python", "-m", "runreview.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    build: ./web
+    image: runreview-web:latest
+    ports:
+      - "127.0.0.1:${RUNREVIEW_PORT:-8787}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  database:

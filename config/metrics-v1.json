@@ -1,0 +1,13 @@
+{
+  "registry_version": "metrics-v1",
+  "metrics": [
+    {"key":"accuracy","name":"ACC · 准确率","formula":"正确预测数 ÷ 测试样本数","aggregation":"逐样本","observation_unit":"测试样本","definition_version":"accuracy-v1","task":"classification","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"混淆计数或已记录的评估结果"},
+    {"key":"precision","name":"Macro Precision · 宏平均精确率","formula":"对各类别 TP ÷ (TP + FP) 做算术平均，分母为零的类别记为 0","aggregation":"宏平均","observation_unit":"类别","definition_version":"macro-precision-v1","task":"classification","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"混淆计数或已记录的评估结果"},
+    {"key":"recall","name":"召回率","formula":"单类 TP ÷ (TP + FN)，整体为各类召回的算术平均，未定义的类别在宏平均中记为 0","aggregation":"类别 / 宏平均","observation_unit":"真实标签所属类别","definition_version":"recall-v1","task":"classification","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"混淆计数或已记录的评估结果"},
+    {"key":"macro_f1","name":"Macro-F1","formula":"各类别 2TP ÷ (2TP + FP + FN) 的算术平均，未定义的类别记为 0","aggregation":"宏平均","observation_unit":"类别","definition_version":"macro-f1-v1","task":"classification","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"混淆计数或已记录的评估结果"},
+    {"key":"weighted_f1","name":"Weighted-F1","formula":"按真实标签支持数对各类别 F1 加权平均","aggregation":"支持数加权","observation_unit":"测试样本","definition_version":"weighted-f1-v1","task":"classification","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"混淆计数或已记录的评估结果"},
+    {"key":"rmse","name":"RMSE","formula":"均方误差开平方","aggregation":"逐样本","observation_unit":"测试样本","definition_version":"rmse-v1","task":"regression","direction":"lower","unit":"target_units","delta_unit":"target_units","range_description":"[0, +∞)","source":"混淆计数或已记录的评估结果"},
+    {"key":"faithfulness","name":"忠实度","formula":"得到检索上下文支持的陈述数 ÷ 已判定的陈述数","aggregation":"逐陈述","observation_unit":"陈述","definition_version":"claim-support-v1","task":"qa","direction":"higher","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"项目评估协议与带标注的回答记录"},
+    {"key":"hallucination_rate","name":"无依据断言率","formula":"已判为与参考事实矛盾或无证据的陈述数 ÷ 已判定的陈述数","aggregation":"逐陈述","observation_unit":"陈述","definition_version":"claim-hallucination-v1","task":"qa","direction":"lower","unit":"ratio","delta_unit":"pp","range_description":"[0, 1]","source":"项目评估协议与带标注的回答记录"}
+  ]
+}

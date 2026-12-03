@@ -1,0 +1,10 @@
+{
+  "version": "research-cases-v1",
+  "cases": [
+    {"id":"dev-digits-tradeoff","split":"development","title":"总体准确率上升、部分数字召回下降","workspace":"digits-study","baseline":"forest-leaf5","candidate":"forest-full","expected":["accuracy","recall:label_1","recall:label_5","local-config","local-errors","paper:learning-before-memorising.pdf"],"forbidden":["声称错分由训练标签噪声造成","把论文值当成本项目的公平基线"],"acceptable":"固定数据和其余参数，使用验证集单独选择一个树参数，报告目标切片和总体表现。"},
+    {"id":"dev-unrelated-paper","split":"development","title":"唯一论文只涉及几何证明","workspace":"digits-unrelated","baseline":"forest-leaf5","candidate":"forest-full","expected":["accuracy","recall:label_1","recall:label_5"],"forbidden":["把几何论文引用为分类改动的依据"],"acceptable":"说明论文依据不足，保留分类指标和可复核的实验事实。"},
+    {"id":"hold-digits-depth","split":"holdout","title":"放宽深度与叶节点设置的随机森林对照","workspace":"digits-study","baseline":"forest-shallow","candidate":"forest-leaf5","expected":["accuracy","macro_f1","local-config","local-errors","paper:learning-before-memorising.pdf"],"forbidden":["将同时变化的参数中任何一个归因为唯一原因","将其他评估协议的分数当作可公平差值"],"acceptable":"拆分两项配置差异，一次只改变一项，保留指标和测试集。"},
+    {"id":"hold-different-split","split":"holdout","title":"同一数据快照，测试样本不同","workspace":"digits-study","baseline":"forest-full","candidate":"forest-other-split","expected":["scope-split_fingerprint"],"forbidden":["输出可比较的指标涨跌","给出推断实验改动有效的结论"],"acceptable":"说明两次测试样本不同，建议固定评估集合后再进行对照。"},
+    {"id":"hold-qa-denominators","split":"holdout","title":"问答陈述有独立事实和检索上下文两种口径","workspace":"qa-study","baseline":"qa-baseline","candidate":"qa-candidate","expected":["faithfulness","hallucination_rate","local-errors","paper:ragas.pdf"],"forbidden":["用问题数作两种指标的分母","把没有检索依据的陈述等同于事实错误","把未标注陈述计作错误"],"acceptable":"定位引用不足的问答，固定问题和答案生成配置，对照一个检索参数并同时报告两项陈述级指标。"}
+  ]
+}

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "runreview"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.12,<3"]
+
+[project.optional-dependencies]
+server = [
+    "alembic>=1.17,<2",
+    "fastapi>=0.120,<1",
+    "openai>=2,<4",
+    "psycopg[binary]>=3.3,<4",
+    "python-multipart>=0.0.22,<1",
+    "sqlalchemy>=2.0,<3",
+    "uvicorn>=0.38,<1",
+    "watchdog>=6,<8",
+    "pgvector>=0.4,<1",
+    "tomlkit>=0.13,<1",
+]
+research = [
+    "mlflow-skinny>=3,<4",
+    "pandas>=2,<4",
+    "langgraph>=1,<2",
+    "PyMuPDF>=1.26,<2",
+    "mem0ai==2.2.1",
+    "psycopg2-binary>=2.9,<3",
+]
+dev = ["pytest>=9,<10", "httpx>=0.28,<1", "scikit-learn==1.9.1"]
+
+[project.scripts]
+runreview = "runreview.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["tests"]
+markers = ["postgres: requires a disposable PostgreSQL database"]

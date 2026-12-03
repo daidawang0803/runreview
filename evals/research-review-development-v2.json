@@ -1,0 +1,24 @@
+{
+  "version": "review-development-v2-2026-12-01",
+  "records": [
+    {
+      "case":"dev-digits-tradeoff", "arm":"fixed", "output_hash":"de42d5f036cd19a10a6dcae00d414c1e40e78bbb024fcf8d3d63bf0d42d384a4",
+      "reviewer":"Codex 按原文和预测文件逐条判读", "citation_support":[false], "testable":[false],
+      "notes":"第 7 页支持树集成稀释单样本投票的机制，但本段没有检验 min_samples_leaf。方案要求在验证集重新训练和评估，需分清拟合与选参，并将测试集留到最终评估。",
+      "claims":[
+        {"text":"准确率提升 1.11 pp", "label":"supported", "reason":"两个运行的预测文件复算，428/450 到 433/450。"},
+        {"text":"类别 1 和 5 召回率各下降约 2.17 pp", "label":"supported", "reason":"两类的支持数都是 46，各下降一个正确预测。"},
+        {"text":"新增错分两条预测为 9，一条预测为 3", "label":"supported", "reason":"逐样本相减得到 digits-1522、digits-1524 和 digits-0899。"}
+      ]
+    },
+    {
+      "case":"dev-digits-tradeoff", "arm":"agent", "output_hash":"43bc3223d1c90d324865335778465c95124d5d79450c625c09e1e34f6a65273a",
+      "reviewer":"Codex 按原文和预测文件逐条判读", "citation_support":[false], "testable":[false],
+      "notes":"第 11 页讨论训练标签受污染时的记忆与泛化，本项目没有测试标签污染或树叶粒度与错分的因果关系。建议点名两个测试样本来复查，但在验证集重训的写法仍混淆了数据用途。",
+      "claims":[
+        {"text":"准确率提升 1.11 pp，类别 1 和 5 召回率各下降 2.17 pp", "label":"supported", "reason":"对同一 450 样本重算，两个低样本类别各减少一个正确预测。"},
+        {"text":"类别 1 和 5 的新增错分均被误判为 9", "label":"supported", "reason":"这两条分别是 digits-1522 和 digits-1524，另有一条实际类别 8 的新增错误。"}
+      ]
+    }
+  ]
+}

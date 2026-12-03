@@ -1,0 +1,359 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+import logging
+import os
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from fastapi import FastAPI, File, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from openai import APIError
+from pydantic import Field, StringConstraints, ValidationError
+
+from .contracts import Contract, Digest, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, RuleSet, digest, read_package
+from .evaluations import catalog, research_catalog
+from .preferences import COOKIE, Preferences
+from .repository import Problem, Repository
+from .settings import Settings
+from .workspaces import WorkspaceSync, load_profile
+from .workspace_context import context_history, context_revision, save_card, update_context, update_profile_fields, wiki_cards
+
+log = logging.getLogger(__name__)
+
+
+class NewProject(Contract):
+    project_id: Key
+    name: Annotated[str, Field(min_length=1, max_length=150)]
+
+
+class ConnectWorkspace(Contract):
+    directory: Annotated[str, Field(min_length=1, max_length=480)]
+
+
+class NewReview(Contract):
+    baseline_id: UUID
+    candidate_id: UUID
+    mode: Literal["default", "rules", "research"] = "default"
+    use_project_baseline: bool = False
+
+
+class Approval(Contract):
+    status: Literal["pending_review", "approved"]
+
+
+class NewRules(Contract):
+    expected_version: Annotated[int, Field(ge=1)]
+    config: RuleSet
+
+
+class NewSchedule(Contract):
+    baseline_id: UUID
+    interval_seconds: Annotated[int, Field(ge=5, le=86400)]
+
+
+class PreferenceInput(Contract):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+
+
+class ContextInput(Contract):
+    expected: str
+    text: Annotated[str, Field(max_length=48000)]
+
+
+class ProjectProfileInput(Contract):
+    expected: Digest
+    question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8000)]
+    primary_metric: Key
+    allow_external_model: bool
+
+
+class ProjectBaselineInput(Contract):
+    expected: Digest
+    run_id: UUID
+
+
+class WikiInput(Contract):
+    suggestion: Annotated[int, Field(ge=0, le=1)]
+    status: Literal["planned", "tried", "abandoned"]
+    notes: Annotated[str, Field(max_length=3000)] = ""
+
+
+def researcher(request: Request) -> UUID | None:
+    try:
+        return UUID(request.cookies.get(COOKIE, ""))
+    except ValueError:
+        return None
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    repo = Repository(settings)
+    workspace = WorkspaceSync(repo, settings.workspace_root) if settings.workspace_root else None
+    preferences = Preferences(settings)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        repo.ensure_project("digits", "Digits 分类复盘")
+        if workspace:
+            workspace.start()
+        try:
+            yield
+        finally:
+            if workspace:
+                workspace.stop()
+            repo.engine.dispose()
+
+    app = FastAPI(title="RunReview", version="1.0.0", lifespan=lifespan)
+    app.state.repository = repo
+    app.state.workspace = workspace
+    path = "/api/v1/projects"
+    project = path + "/{project_id}"
+    review = project + "/reviews/{review_id}"
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next):
+        request.state.request_id = str(uuid4())
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    @app.exception_handler(Problem)
+    async def known_error(request: Request, exception: Problem):
+        return JSONResponse(
+            {"code": exception.code, "message": str(exception), "request_id": request.state.request_id},
+            status_code=exception.status,
+        )
+
+    @app.exception_handler(APIError)
+    async def provider_error(request: Request, exception: APIError):
+        return JSONResponse({"code": "MEMORY_PROVIDER_ERROR", "message": "向量服务暂时不可用",
+                             "request_id": request.state.request_id}, status_code=502)
+
+    @app.get("/api/v1/health")
+    def health():
+        with repo.engine.connect() as conn:
+            return {"status": "ok", "postgresql": bool(conn.dialect.server_version_info)}
+
+    @app.get(path)
+    def list_projects():
+        return repo.list_projects()
+
+    @app.get("/api/v1/evaluations")
+    def evaluations():
+        return catalog(Path("evals/cases-v1.json"), Path(os.getenv("RUNREVIEW_EVAL_RESULTS_DIR", "artifacts")))
+
+    @app.get("/api/v1/research/evaluations")
+    def research_evaluations():
+        return research_catalog(Path("evals/research-cases-v1.json"), Path(os.getenv("RUNREVIEW_EVAL_RESULTS_DIR", "artifacts")))
+
+    @app.get("/api/v1/research/workspaces")
+    def research_workspaces():
+        return {"enabled": workspace is not None, "workspaces": workspace.list() if workspace else [],
+                "metrics": [{"key": item.key, "name": item.name, "task": item.task} for item in repo.registry.metrics]}
+
+    @app.get("/api/v1/research/folders")
+    def research_folders(directory: str = "."):
+        if workspace is None:
+            raise Problem(409, "WORKSPACE_ROOT_UNAVAILABLE", "本机项目目录尚未配置")
+        try:
+            return workspace.folders(directory)
+        except (ValueError, OSError):
+            raise Problem(422, "FOLDER_UNAVAILABLE", "无法读取所选项目目录") from None
+
+    @app.post("/api/v1/research/workspaces", status_code=201)
+    def connect_workspace(body: ConnectWorkspace):
+        if workspace is None:
+            raise Problem(409, "WORKSPACE_ROOT_UNAVAILABLE", "本机项目目录尚未配置")
+        try:
+            return workspace.connect(body.directory)
+        except ValueError as error:
+            detail = error.errors(include_input=False, include_url=False)[0]["msg"] if isinstance(error, ValidationError) else str(error)
+            raise Problem(422, "FOLDER_UNAVAILABLE", detail) from None
+        except OSError:
+            raise Problem(422, "FOLDER_UNAVAILABLE", "无法初始化所选项目目录") from None
+
+    @app.get("/api/v1/research/preferences")
+    def list_preferences(request: Request, response: Response):
+        owner = researcher(request)
+        if owner is None:
+            owner = uuid4()
+            response.set_cookie(COOKIE, str(owner), httponly=True, samesite="strict", max_age=31_536_000)
+        return {"enabled": preferences.enabled, "items": preferences.list(owner) if preferences.enabled else []}
+
+    @app.post("/api/v1/research/preferences", status_code=201)
+    def remember(body: PreferenceInput, request: Request):
+        owner = researcher(request)
+        if owner is None:
+            raise Problem(409, "MEMORY_SESSION_REQUIRED", "请打开个人偏好后再保存")
+        return {"items": preferences.add(owner, body.text)}
+
+    @app.put("/api/v1/research/preferences/{memory_id}")
+    def revise_preference(memory_id: UUID, body: PreferenceInput, request: Request):
+        owner = researcher(request)
+        if owner is None:
+            raise Problem(404, "PREFERENCE_NOT_FOUND", "找不到这条偏好")
+        return {"items": preferences.change(owner, memory_id, body.text)}
+
+    @app.delete("/api/v1/research/preferences/{memory_id}")
+    def forget(memory_id: UUID, request: Request):
+        owner = researcher(request)
+        if owner is None:
+            raise Problem(404, "PREFERENCE_NOT_FOUND", "找不到这条偏好")
+        return {"items": preferences.change(owner, memory_id, None)}
+
+    def project_directory(project_id: str):
+        if workspace is None:
+            raise Problem(404, "WORKSPACE_NOT_FOUND", "找不到已连接的项目目录")
+        return workspace.connected(project_id)
+
+    @app.put(project + "/research-profile")
+    def save_research_profile(project_id: Key, body: ProjectProfileInput):
+        root = project_directory(project_id)
+        with workspace.edit_lock():
+            task = load_profile(root).task
+            if not any(metric.key == body.primary_metric and metric.task in (None, task) for metric in repo.registry.metrics):
+                raise Problem(422, "METRIC_NOT_AVAILABLE", "请选择当前研究任务支持的主要指标")
+            result = update_profile_fields(root, project_id, body.expected, body.model_dump(exclude={"expected"}))
+            workspace.scan()
+        return {"version": result["version"]}
+
+    @app.put(project + "/research-baseline")
+    def save_research_baseline(project_id: Key, body: ProjectBaselineInput):
+        root = project_directory(project_id)
+        with workspace.edit_lock():
+            external_id = repo.run_external_id(project_id, str(body.run_id))
+            result = update_profile_fields(root, project_id, body.expected, {"baseline_run_id": external_id})
+            workspace.scan()
+        return {"version": result["version"], "run_id": external_id, "id": body.run_id}
+
+    @app.get(project + "/context/{kind}")
+    def research_context(project_id: Key, kind: Literal["profile", "notes"]):
+        root = project_directory(project_id)
+        return context_revision(root, kind) | {"history": context_history(root, kind)}
+
+    @app.put(project + "/context/{kind}")
+    def edit_context(project_id: Key, kind: Literal["profile", "notes"], body: ContextInput):
+        root = project_directory(project_id)
+        try:
+            with workspace.edit_lock():
+                result = update_context(root, project_id, kind, body.expected, body.text)
+                workspace.scan()
+        except (ValueError, OSError) as error:
+            message = error.errors(include_input=False, include_url=False)[0]["msg"] if isinstance(error, ValidationError) else str(error)
+            raise Problem(422, "INVALID_CONTEXT", message) from None
+        return result | {"history": context_history(root, kind)}
+
+    @app.get(project + "/wiki")
+    def research_wiki(project_id: Key):
+        return wiki_cards(project_directory(project_id))
+
+    @app.put(review + "/wiki")
+    def log_research_proposal(project_id: Key, review_id: UUID, body: WikiInput):
+        saved = repo.details(project_id, str(review_id))["report"] or {}
+        return save_card(project_directory(project_id), str(review_id), saved, body.suggestion, body.status, body.notes)
+
+    @app.post(path, status_code=201)
+    def create_project(body: NewProject):
+        repo.ensure_project(body.project_id, body.name)
+        return {"project_id": body.project_id}
+
+    @app.get(project + "/runs")
+    def list_runs(project_id: Key, limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0):
+        return repo.list_runs(project_id, limit, offset)
+
+    @app.get(project + "/paper")
+    def research_paper(project_id: Key, path: str, sha256: str | None = None):
+        if not workspace:
+            raise Problem(404, "PAPER_NOT_FOUND", "该项目下找不到这份论文")
+        pdf = workspace.paper(project_id, path)
+        if sha256:
+            from hashlib import file_digest
+            with pdf.open("rb") as content:
+                if file_digest(content, "sha256").hexdigest() != sha256:
+                    raise Problem(409, "PAPER_CHANGED", "本地 PDF 已变化，请找回报告引用的版本")
+        return FileResponse(pdf, media_type="application/pdf", filename=pdf.name, content_disposition_type="inline")
+
+    @app.post(project + "/runs")
+    def import_run(
+        project_id: Key, response: Response, run: Annotated[UploadFile, File()],
+        predictions: Annotated[UploadFile | None, File()] = None,
+    ):
+        uploaded = predictions.file.read(MAX_PREDICTION_BYTES + 1) if predictions else None
+        try:
+            parsed = read_package(run.file.read(MAX_MANIFEST_BYTES + 1), uploaded)
+        except (ValidationError, ValueError) as error:
+            message = error.errors(include_input=False, include_url=False)[0]["msg"] if isinstance(error, ValidationError) else str(error)
+            raise Problem(422, "INVALID_EXPERIMENT", message) from error
+        run_id, inserted = repo.store_run(project_id, parsed, uploaded)
+        response.status_code = 201 if inserted else 200
+        return {"id": run_id, "run_id": parsed.run_id}
+
+    @app.get(project + "/reviews")
+    def list_reviews(project_id: Key, limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0):
+        return repo.list_reviews(project_id, limit, offset)
+
+    @app.post(project + "/reviews")
+    def submit(project_id: Key, body: NewReview, response: Response, request: Request):
+        override = "off" if body.mode == "rules" else None
+        owner = researcher(request)
+        personal = []
+        if owner and workspace and body.mode == "research" and preferences.enabled:
+            profile = next((item["profile"] for item in workspace.list() if item["project_id"] == project_id), {})
+            if profile.get("allow_external_model"):
+                personal = preferences.shortlist(owner, profile.get("task", "classification"))
+        review_id, created = repo.create_review(project_id, str(body.baseline_id), str(body.candidate_id), override,
+                                               research=body.mode == "research", preferences=[p["text"] for p in personal],
+                                               preference_owner=digest(str(owner)) if personal else None,
+                                               use_project_baseline=body.use_project_baseline)
+        response.status_code = 202 if created else 200
+        log.info("Review %s %s", review_id, "queued" if created else "reused")
+        return {"review_id": review_id, "created": created}
+
+    @app.get(review)
+    def detail(project_id: Key, review_id: UUID, request: Request, before_event: Annotated[int | None, Query(ge=1)] = None):
+        result = repo.details(project_id, str(review_id), before_event)
+        diagnosis = (result["report"] or {}).get("research_diagnosis")
+        if diagnosis:
+            owner = diagnosis.pop("preference_owner", None)
+            if owner and owner != digest(str(researcher(request))):
+                diagnosis["preferences"] = []
+        return result
+
+    @app.get(review + "/evidence/{evidence_id}")
+    def evidence_detail(project_id: Key, review_id: UUID, evidence_id: Key):
+        return repo.get_evidence(project_id, str(review_id), evidence_id)
+
+    @app.get(review + "/sample-review")
+    def sample_review(
+        project_id: Key, review_id: UUID, category: Literal["new", "fixed"] = "new",
+        offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=30)] = 12,
+        label: Annotated[int | None, Query(ge=0)] = None,
+    ):
+        return repo.sample_review(project_id, str(review_id), category, offset, limit, label)
+
+    @app.put(review + "/approval")
+    def approval(project_id: Key, review_id: UUID, body: Approval):
+        return repo.set_approval(project_id, str(review_id), body.status)
+
+    @app.get(project + "/rules")
+    def rules(project_id: Key, version: Annotated[int | None, Query(ge=1)] = None):
+        return repo.get_rules(project_id, version)
+
+    @app.put(project + "/rules")
+    def change_rules(project_id: Key, body: NewRules):
+        try:
+            return repo.set_rules(project_id, body.expected_version, body.config)
+        except ValueError as error:
+            raise Problem(422, "INVALID_RULE", str(error)) from error
+
+    @app.get(project + "/schedule")
+    def read_schedule(project_id: Key):
+        return repo.get_schedule(project_id)
+
+    @app.put(project + "/schedule")
+    def configure_schedule(project_id: Key, body: NewSchedule):
+        return repo.set_schedule(project_id, str(body.baseline_id), body.interval_seconds)
+
+    return app

@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+artifacts/
+research-workspaces/
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+/NEXT-STEPS-PROMPT.md

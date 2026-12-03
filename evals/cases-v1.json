@@ -1,0 +1,52 @@
+{
+  "version": "cases-v1",
+  "rules": {
+    "version": "eval-rules-v1",
+    "primary_metric": "accuracy",
+    "rules": [
+      {"rule_id": "accuracy-drop", "metric_key": "accuracy", "regression_threshold": "0.02"},
+      {"rule_id": "focus-recall", "metric_key": "recall", "slice_key": "label_8", "regression_threshold": "0.02", "min_support": 50}
+    ]
+  },
+  "base": {
+    "schema_version": 1,
+    "project_id": "digits-eval",
+    "model": "random_forest",
+    "code_version": "fixtures-v1",
+    "dataset_snapshot_id": "fixture-snapshot",
+    "split_fingerprint": {"algo": "sha256-json-v1", "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    "eval_protocol_version": "digits-classification-v1",
+    "metric_registry_version": "metrics-v1",
+    "test_n": 450,
+    "train_seed": 42,
+    "params": {"min_samples_leaf": 5},
+    "metrics": {"accuracy": "0.90"},
+    "slice_metrics": {"label_8": {"recall": "0.75", "support": 36, "true_positive": 27}}
+  },
+  "cases": [
+    {"id": "dev-improve", "split": "development", "candidate": {"metrics": {"accuracy": "0.92"}}, "status": "comparable", "required": ["primary_change"], "forbidden": ["threshold_exceeded"], "investigate": false},
+    {"id": "dev-split", "split": "development", "candidate": {"split_fingerprint": {"algo": "sha256-json-v1", "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}, "status": "incompatible", "required": ["split_fingerprint_mismatch"], "investigate": false},
+    {"id": "dev-missing", "split": "development", "candidate": {"slice_metrics": {}}, "status": "comparable", "required": ["primary_change", "metric_missing"], "investigate": false},
+    {"id": "dev-low-slice", "split": "development", "candidate": {"slice_metrics": {"label_8": {"recall": "0.70", "support": 36}}}, "status": "comparable", "required": ["threshold_exceeded", "low_support"], "investigate": true},
+    {"id": "dev-config", "split": "development", "candidate": {"metrics": {"accuracy": "0.86"}, "params": {"min_samples_leaf": 1}}, "status": "comparable", "required": ["threshold_exceeded"], "useful": ["config_change"], "investigate": true},
+    {"id": "dev-missing-config", "split": "development", "candidate": {"metrics": {"accuracy": "0.86"}, "params": {}}, "status": "comparable", "required": ["threshold_exceeded"], "forbidden": ["config_change"], "investigate": true},
+    {"id": "dev-stable", "split": "development", "candidate": {}, "status": "comparable", "required": ["primary_change"], "forbidden": ["threshold_exceeded"], "investigate": false},
+    {"id": "dev-global-missing", "split": "development", "candidate": {"metrics": {}}, "status": "comparable", "required": ["metric_missing"], "forbidden": ["primary_change"], "investigate": false},
+    {"id": "hold-snapshot", "split": "holdout", "candidate": {"dataset_snapshot_id": "new-snapshot"}, "status": "incompatible", "required": ["dataset_snapshot_id_mismatch"], "investigate": false},
+    {"id": "hold-protocol", "split": "holdout", "candidate": {"eval_protocol_version": "alternate-protocol"}, "status": "incompatible", "required": ["eval_protocol_version_mismatch"], "investigate": false},
+    {"id": "hold-unknown-protocol", "split": "holdout", "candidate": {"eval_protocol_version": null}, "status": "unverified", "required": ["eval_protocol_version_missing"], "investigate": false},
+    {"id": "hold-unknown-fingerprint", "split": "holdout", "candidate": {"split_fingerprint": null}, "status": "unverified", "required": ["split_fingerprint_missing"], "investigate": false},
+    {"id": "hold-old-fingerprint", "split": "holdout", "candidate": {"split_fingerprint": {"algo": "sha256-v0", "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}, "status": "unverified", "required": ["split_algorithm_mismatch"], "investigate": false},
+    {"id": "hold-metric-version", "split": "holdout", "candidate": {"metric_registry_version": "metrics-v0"}, "status": "comparable", "required": ["metric_definition_mismatch"], "forbidden": ["primary_change"], "investigate": false},
+    {"id": "hold-threshold-equal", "split": "holdout", "candidate": {"metrics": {"accuracy": "0.88"}}, "status": "comparable", "required": ["threshold_exceeded"], "investigate": true},
+    {"id": "hold-subthreshold", "split": "holdout", "candidate": {"metrics": {"accuracy": "0.88001"}}, "status": "comparable", "required": ["primary_change"], "forbidden": ["threshold_exceeded"], "investigate": false},
+    {"id": "hold-zero-is-data", "split": "holdout", "candidate": {"metrics": {"accuracy": 0}}, "status": "comparable", "required": ["threshold_exceeded"], "forbidden": ["metric_missing"], "investigate": true},
+    {"id": "hold-unknown-support", "split": "holdout", "candidate": {"slice_metrics": {"label_8": {"recall": "0.74"}}}, "status": "comparable", "required": ["low_support"], "forbidden": ["threshold_exceeded"], "investigate": false},
+    {"id": "hold-zero-support", "split": "holdout", "candidate": {"slice_metrics": {"label_8": {"support": 0, "true_positive": 0}}}, "status": "comparable", "required": ["metric_missing"], "forbidden": ["threshold_exceeded"], "investigate": false},
+    {"id": "hold-tradeoff-with-seed", "split": "holdout", "candidate": {"train_seed": 43, "metrics": {"accuracy": "0.92"}, "slice_metrics": {"label_8": {"recall": "0.6944444444444444", "support": 36, "true_positive": 25}}}, "status": "comparable", "required": ["threshold_exceeded", "low_support"], "useful": ["config_change"], "investigate": true},
+    {"id": "hold-unmonitored-slice", "split": "holdout", "baseline": {"model": "baseline_forest", "slice_metrics": {"label_8": {"recall": "0.75", "support": 36, "true_positive": 27}, "label_2": {"recall": "0.9", "support": 40, "true_positive": 36}}}, "candidate": {"metrics": {"accuracy": "0.86"}, "slice_metrics": {"label_8": {"recall": "0.75", "support": 36, "true_positive": 27}, "label_2": {"recall": "0.8", "support": 40, "true_positive": 32}}}, "status": "comparable", "required": ["threshold_exceeded"], "useful": ["slice_detail"], "forbidden": ["config_change"], "investigate": true},
+    {"id": "hold-incomparable-config", "split": "holdout", "baseline": {"model": "linear_model"}, "candidate": {"metrics": {"accuracy": "0.86"}, "params": {"min_samples_leaf": 1}}, "status": "comparable", "required": ["threshold_exceeded"], "forbidden": ["config_change"], "investigate": true},
+    {"id": "hold-fully-supported", "split": "holdout", "baseline": {"slice_metrics": {"label_8": {"recall": "0.90", "support": 80, "true_positive": 72}}}, "candidate": {"slice_metrics": {"label_8": {"recall": "0.875", "support": 80, "true_positive": 70}}, "params": {"min_samples_leaf": 3}}, "status": "comparable", "required": ["threshold_exceeded"], "forbidden": ["low_support"], "useful": ["config_change"], "investigate": true},
+    {"id": "hold-unconfirmed-slice", "split": "holdout", "baseline": {"model": "alternate_model", "slice_metrics": {"label_8": {"recall": "0.75", "support": 36}, "label_2": {"recall": "0.85", "support": 40}}}, "candidate": {"metrics": {"accuracy": "0.80"}, "slice_metrics": {"label_8": {"recall": "0.71", "support": 36}, "label_2": {"support": 40}}}, "status": "comparable", "required": ["threshold_exceeded"], "forbidden": ["slice_detail", "config_change"], "investigate": true}
+  ]
+}
