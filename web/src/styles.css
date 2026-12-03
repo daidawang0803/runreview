@@ -86,8 +86,9 @@ input, select, button { font: inherit; color: inherit; }
 input, select { min-width: 0; border: 1px solid var(--border); border-radius: 6px; width: 100%; padding: 8px 9px; background: #fffdf8; }
 input[type=file] { min-height: 42px; font-size: .85rem; padding: 4px; }
 input[type=file]::file-selector-button { border: 0; border-radius: 4px; margin-right: 8px; padding: 7px; background: #e5ebe0; color: var(--ink); cursor: pointer; }
-button { background: #f9f7ef; border: 1px solid var(--border); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: #789182; background: #eeefe5; }
+button, .button { background: #f9f7ef; border: 1px solid var(--border); border-radius: 6px; padding: 8px 11px; cursor: pointer; }
+button:hover:not(:disabled), .button:hover { border-color: #789182; background: #eeefe5; }
+.button { text-decoration: none; }
 button:disabled { cursor: default; opacity: .58; }
 .primary { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 620; }
 .primary:hover:not(:disabled) { background: #1d4938; color: #fff; }

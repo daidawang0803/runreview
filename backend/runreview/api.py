@@ -15,6 +15,7 @@ from pydantic import Field, StringConstraints, ValidationError
 from .contracts import Contract, Digest, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, RuleSet, digest, read_package
 from .evaluations import catalog, research_catalog
 from .preferences import COOKIE, Preferences
+from .report_markdown import render_markdown
 from .repository import Problem, Repository
 from .settings import Settings
 from .workspaces import WorkspaceSync, load_profile
@@ -324,6 +325,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(review + "/evidence/{evidence_id}")
     def evidence_detail(project_id: Key, review_id: UUID, evidence_id: Key):
         return repo.get_evidence(project_id, str(review_id), evidence_id)
+
+    @app.get(review + "/markdown")
+    def download_markdown(project_id: Key, review_id: UUID):
+        review_key = str(review_id)
+        published, facts = repo.export_report(project_id, review_key)
+        return Response(render_markdown(project_id, review_key, published, facts), media_type="text/markdown",
+                        headers={"Content-Disposition": f'attachment; filename="runreview-{review_key}.md"',
+                                 "Cache-Control": "no-store"})
 
     @app.get(review + "/sample-review")
     def sample_review(

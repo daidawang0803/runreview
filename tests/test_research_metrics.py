@@ -109,6 +109,16 @@ def test_export_and_paired_review_cover_unmonitored_labels(tmp_path):
     proposal = {"evidence_ids": [classes["Mail"].evidence_id], "observation": "invented value"}
     reject = ClaimReview.model_validate({"verdicts": [{"supports_explanation": False, "conforms_to_protocol": True}]})
     assert verified_suggestions([proposal], reject, summary) == []
-    assert any("Mail 召回率 2/2 → 1/2" in item["question"] for item in pending_questions(summary))
+    spotlight = analyze_samples(*blobs, summary.model_dump(mode="json"), baseline.model_dump(mode="json"),
+                                candidate.model_dump(mode="json"), category="new", offset=0, limit=1, spotlight=(1,))
+    actions = pending_questions(summary, [
+        {"id": "local-errors", "data": spotlight},
+        {"id": "local-config", "data": {"class_weight": {"baseline": None, "candidate": "balanced"}}},
+    ])
+    assert "Mail 召回率 2/2 → 1/2" in actions[0]["question"]
+    assert "预测成 VoIP 的 1 个样本" in actions[0]["first_check"]
+    assert actions[0]["sample_label"] == 1 and actions[0]["sample_category"] == "new"
+    assert {"local-config", "local-errors", classes["Mail"].evidence_id} <= set(actions[0]["evidence_ids"])
+    assert "class_weight" in actions[0]["variable"] and "验证集" in actions[0]["controls"]
     allow = ClaimReview.model_validate({"verdicts": [{"supports_explanation": True, "conforms_to_protocol": True}]})
     assert verified_suggestions([proposal], allow, summary)[0]["observation"] == "Mail 召回率 2/2 → 1/2。"

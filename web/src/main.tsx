@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, json, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
 import { EvaluationPage } from "./evaluation-page";
 import { ArchitectureSection, MetricSummary } from "./report-sections";
-import { SampleReviewSection } from "./sample-review";
+import { SampleReviewSection, type SampleFocus } from "./sample-review";
 import { ResearchWorkspace } from "./research-workspace";
 import { MetricDefinitions, PaperComparisons } from "./research-metrics";
 import { ResearchDiagnosis } from "./research-diagnosis";
@@ -241,6 +241,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Evidence | null>(null);
+  const [sampleFocus, setSampleFocus] = useState<SampleFocus>();
   const [revision, setRevision] = useState(0);
   const [approving, setApproving] = useState(false);
   const [ruleVersion, setRuleVersion] = useState<Rules | null>(null);
@@ -305,6 +306,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
         </div>
         <div className="result-actions">
           <button onClick={() => showRules(review.rules_version)}>规则 {review.rules_version}</button>
+          {report && <a className="button" href={"/api/v1" + path + "/markdown"} download>导出 Markdown</a>}
           {report && (review.approval_status === "approved" ? <Badge value="approved" /> :
             <button className="primary" onClick={approve} disabled={approving}>标记已审核</button>)}
         </div>
@@ -322,11 +324,12 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
               view={report.architecture?.candidate} openEvidence={openEvidence} />}
             {(review.comparison_status !== "comparable" || report.checks.some(check =>
               ["accuracy", "macro_f1", "recall", "faithfulness", "hallucination_rate"].includes(check.metric))) &&
-              <SampleReviewSection path={path} checks={report.checks} />}
+              <SampleReviewSection path={path} checks={report.checks} focus={sampleFocus} />}
             {!!report.metric_definitions?.length && <MetricDefinitions specs={report.metric_definitions} />}
           </section>}
           {!!report?.paper_comparisons?.length && <PaperComparisons rows={report.paper_comparisons} base={base} />}
-          {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence} />}
+          {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
+            showSamples={focus => { setSampleFocus(focus); document.getElementById("sample-review")?.scrollIntoView({block: "start"}); }} />}
           {report && <section className="panel listing" aria-label="发现与下一步">
             <div className="panel-title"><h2>发现与下一步</h2></div>
             <ul className="findings">{report.findings.map((item, index) => <li key={index}>

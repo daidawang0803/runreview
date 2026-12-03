@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Check } from "./api";
 
 type Category = "new" | "fixed";
+export type SampleFocus = { label: number; category: Category };
 type Change = { actual: number; baseline: number; candidate: number; delta: number };
 type Sample = { sample_id: string; actual: number; baseline: number; candidate: number; priority: boolean; pixels: number[] | null };
 type Claim = { text: string; context_supported: boolean | null; adjudication: "supported" | "unsupported" | "contradicted" | null; context_ref: string };
@@ -19,7 +20,7 @@ const unavailable = {
   invalid_predictions: "逐样本预测的校验失败，或两侧的样本 ID 和真实标签无法对齐。",
 };
 
-export function SampleReviewSection({ path, checks }: { path: string; checks: Check[] }) {
+export function SampleReviewSection({ path, checks, focus }: { path: string; checks: Check[]; focus?: SampleFocus }) {
   const [data, setData] = useState<Result | null>(null);
   const [category, setCategory] = useState<Category>("new");
   const [offset, setOffset] = useState(0);
@@ -36,6 +37,14 @@ export function SampleReviewSection({ path, checks }: { path: string; checks: Ch
     .sort((a, b) => Number(b[1].delta_display) - Number(a[1].delta_display));
   const regressions = changed.filter(([, check]) => Number(check.delta_display) < 0)
     .sort((a, b) => Number(a[1].delta_display) - Number(b[1].delta_display));
+
+  useEffect(() => {
+    if (!focus) return;
+    setLabel(String(focus.label));
+    setCategory(focus.category);
+    setOffset(0);
+    setOpened(true);
+  }, [focus]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +64,7 @@ export function SampleReviewSection({ path, checks }: { path: string; checks: Ch
   }
 
   const heading = data?.status === "qa_ready" ? "逐条核对问答陈述" : "逐样本错分复核";
-  return <section className="sample-review" aria-label={heading}>
+  return <section id="sample-review" className="sample-review" aria-label={heading}>
     <div className="panel-title"><h3>{heading}</h3><span className="muted sample-source">{data?.status === "ready" ? `${label ? `类别 ${name(label)}` : "同一测试集"} · ${data.sample_count} 个样本` : ""}</span></div>
     {error && <div className="notice error" role="alert">{error} <button className="quiet" onClick={() => setRetry(value => value + 1)}>重试</button></div>}
     {!data && loading && <p className="muted" role="status">正在对齐两侧预测…</p>}

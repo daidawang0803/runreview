@@ -27,12 +27,14 @@ export type PaperBaseline = { id: string; title: string; method: string; paper: 
 type PaperCitation = { title: string; path: string; page: number; section: string; file_hash: string };
 export type Diagnosis = {
   status: string; reason: string; trace: string[]; model: string | null; prompt_version: string;
+  prompt_hash?: string; reason_code?: string;
   index_version: string; corpus_version: string; embedding_model: string; search_method: string;
   embedding_requests: number; embedding_tokens: number; notes: string[]; constraints: string[]; preferences: string[];
   profile_version?: string; notes_version?: string;
   facts: { id: string; kind: string; data: unknown }[];
   excerpts: (PaperCitation & { id: string; body: string })[];
-  pending_questions?: { question: string; evidence_ids: string[] }[];
+  pending_questions?: { question: string; first_check?: string; variable?: string; controls?: string; measure?: string;
+    sample_label?: number | null; sample_category?: "new" | "fixed" | null; evidence_ids: string[] }[];
   suggestions: { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
     hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;
     citation: PaperCitation; paper_support_checked?: boolean }[];

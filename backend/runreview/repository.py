@@ -139,8 +139,11 @@ class Repository:
                 raise Problem(409, "BASELINE_CHANGED", "项目基线尚未保存或已变更，请重新确认基线后复盘")
             snapshot["complete_slices"] = True
         if research:
+            from .research_agent import PROMPT_HASH
+
             snapshot["research"] = {"directory": workspace["directory"], "papers": workspace["papers"],
-                                    "pipeline_version": "research-graph-v2",
+                                    "pipeline_version": "research-graph-v3",
+                                    "prompt_hash": PROMPT_HASH,
                                     "embedding_model": self.settings.embedding_model}
             if preferences:
                 snapshot["research"].update(preferences=list(preferences), preference_owner=preference_owner)
@@ -204,6 +207,15 @@ class Repository:
             if fact is None:
                 raise Problem(404, "EVIDENCE_NOT_FOUND", "找不到本次复盘的证据。")
             return fact
+
+    def export_report(self, project_id: str, review_id: str) -> tuple[dict, list[dict]]:
+        with self.engine.connect() as conn:
+            self.require_review(conn, project_id, review_id)
+            report = conn.scalar(select(reports.c.payload).where(reports.c.review_id == review_id))
+            if report is None:
+                raise Problem(409, "REPORT_PENDING", "复盘完成后可以导出报告。")
+            rows = conn.scalars(select(evidence.c.fact).where(evidence.c.review_id == review_id).order_by(evidence.c.id)).all()
+        return report, list(rows)
 
     def sample_review(self, project_id: str, review_id: str, category: str, offset: int, limit: int, label: int | None = None):
         with self.engine.connect() as conn:

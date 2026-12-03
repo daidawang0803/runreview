@@ -56,7 +56,7 @@ def _increased_confusions(before: Counter, after: Counter) -> list[dict]:
 
 def analyze_samples(
     baseline: bytes, candidate: bytes, report: dict, baseline_run: dict, candidate_run: dict,
-    *, category: str, offset: int, limit: int, label: int | None = None,
+    *, category: str, offset: int, limit: int, label: int | None = None, spotlight: tuple[int, ...] = (),
 ) -> dict:
     old, new = _predictions(baseline), _predictions(candidate)
     if (not old or old.keys() != new.keys() or len(old) != baseline_run["test_n"] or len(new) != candidate_run["test_n"]
@@ -91,7 +91,7 @@ def analyze_samples(
         if reference and baseline_run.get("dataset_snapshot_id") == candidate_run.get("dataset_snapshot_id") == reference[0]:
             ref = reference[1]
     confusion = _increased_confusions(before, after)
-    return {
+    result = {
         "status": "ready", "sample_count": sample_count,
         "new_errors": len(new_errors), "fixed_errors": len(fixed_errors),
         "focus_labels": sorted(focus), "focus_new_errors": sum(item.y_true in focus for item, _ in new_errors),
@@ -102,3 +102,15 @@ def analyze_samples(
             for previous, current in selected[offset:offset + limit]
         ],
     }
+    if spotlight:
+        added = Counter((previous.y_true, current.y_pred) for previous, current in new_errors if previous.y_true in spotlight)
+        fixed = Counter(previous.y_true for previous, _ in fixed_errors if previous.y_true in spotlight)
+        result["class_breakdown"] = {}
+        for value in spotlight:
+            targets = sorted(((target, count) for (actual, target), count in added.items() if actual == value),
+                             key=lambda item: (-item[1], item[0]))
+            result["class_breakdown"][str(value)] = {
+                "new": sum(count for _, count in targets), "fixed": fixed[value],
+                "largest_new_target": list(targets[0]) if targets else None,
+            }
+    return result

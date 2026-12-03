@@ -1,24 +1,44 @@
 import type { Diagnosis } from "./api";
 import { SaveToWiki } from "./research-context";
+import type { SampleFocus } from "./sample-review";
 
 const statuses: Record<string, string> = {
-  recommended: "已定位引用", insufficient_evidence: "证据不足", model_unavailable: "模型建议未通过校验",
+  recommended: "原文支持待验证方法", insufficient_evidence: "证据不足", model_unavailable: "模型核验未完成",
   scope_unverified: "评估口径待核实",
 };
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
 
-export function ResearchDiagnosis({ report, base, reviewId, openEvidence }: {
-  report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void;
+export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSamples }: {
+  report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSamples: (focus: SampleFocus) => void;
 }) {
+  const evidence = (id: string) => {
+    const fact = report.facts.find(item => item.id === id);
+    if (!fact) return <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button>;
+    if (fact.kind === "metric") return <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button>;
+    return <details key={id}><summary>{id === "local-errors" ? "查看错分统计" : "查看参数对照"}</summary>
+      <pre>{JSON.stringify(fact.data, null, 2)}</pre>
+    </details>;
+  };
   return <section className="panel research-section research-diagnosis" aria-label="研究诊断">
     <div className="panel-title"><h2>下一步验证</h2><span className="badge">{statuses[report.status] || report.status}</span></div>
     {report.reason && <p>{report.reason}</p>}
     {!!report.pending_questions?.length && <section aria-label="待验证问题">
       <h3>待验证问题</h3>
-      <ul className="findings">{report.pending_questions.map(item => <li key={item.evidence_ids.join()}>
+      <ul className="findings">{report.pending_questions.map(item => <li className="research-proposal" key={item.evidence_ids.join()}>
         <p>{item.question}</p>
-        {item.evidence_ids.map(id => <button key={id} className="quiet" onClick={() => openEvidence(id)}>查看指标证据</button>)}
+        {item.first_check && <dl>
+          <div><dt>优先检查</dt><dd>{item.first_check}</dd></div>
+          <div><dt>下一轮怎么跑</dt><dd>{item.variable} {item.controls}</dd></div>
+          <div><dt>怎么判断结果</dt><dd>{item.measure}</dd></div>
+        </dl>}
+        <div className="inline">
+          {item.sample_label != null && item.sample_category && <button
+            onClick={() => showSamples({label: item.sample_label!, category: item.sample_category!})}>
+            {item.sample_category === "new" ? "打开该类新增错分" : "打开该类已纠正样本"}
+          </button>}
+          {item.evidence_ids.map(evidence)}
+        </div>
       </li>)}</ul>
     </section>}
     {report.suggestions.map((suggestion, i) => <article className="research-proposal" key={i}>
@@ -30,11 +50,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence }: {
         <div><dt>对照和做法</dt><dd>{suggestion.control} {suggestion.procedure}</dd></div>
         <div><dt>评价指标</dt><dd>{suggestion.target_metric} · 同时核对 {suggestion.guard_metric}</dd></div>
       </dl>
-      <div className="inline">{suggestion.evidence_ids.map(id =>
-        id.startsWith("metric-") ? <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button> :
-          <details key={id}><summary>{id === "local-errors" ? "逐样本证据" : "配置证据"}</summary>
-            <pre>{JSON.stringify(report.facts.find(fact => fact.id === id)?.data, null, 2)}</pre>
-          </details>)}</div>
+      <div className="inline">{suggestion.evidence_ids.map(evidence)}</div>
       <blockquote>{suggestion.quote}</blockquote>
       {suggestion.paper_support_checked && <p className="muted">已复核原文能否支撑这条研究线索。对本项目的影响需要按对照实验验证。</p>}
       <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
@@ -56,7 +72,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence }: {
     <details><summary>调查过程和版本</summary>
       <ol>{report.trace.map((item, i) => <li key={i}>{item}</li>)}</ol>
       <p>{report.model || "本地规则"} · {report.search_method === "hybrid" ? "混合检索" : "全文检索"}</p>
-      <p>{report.prompt_version} · {report.index_version} · 语料 {report.corpus_version.slice(0, 12)}</p>
+      <p>{report.prompt_version}{report.prompt_hash && " · " + report.prompt_hash.slice(0, 12)} · {report.index_version} · 语料 {report.corpus_version.slice(0, 12)}</p>
       {report.profile_version && <p>项目设定 {report.profile_version.slice(0, 12)} · 研究笔记 {report.notes_version?.slice(0, 12)}</p>}
       <p>向量请求 {report.embedding_requests} 次 · {report.embedding_tokens} Token</p>
       {report.notes.map((note, i) => <p key={i}>{note}</p>)}
