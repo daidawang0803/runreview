@@ -10,7 +10,7 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
   test.setTimeout(80_000);
   const name = "e2e-research-" + Date.now().toString(36);
   const project = resolve(parent!, name);
-  await mkdir(project);
+  await mkdir(resolve(project, "experiments"), { recursive: true });
   await writeFile(resolve(project, "train.py"), "# original researcher file\n", "utf8");
   await page.goto("/#workspace");
   await page.getByRole("button", { name: "连接项目目录" }).click();
