@@ -91,9 +91,9 @@ write_classification_run(
 将 `forest-shallow` 和 `forest-other-split` 的完整运行目录从 `artifacts/digits` 复制到 `digits-study/experiments/` 后，分别运行下列命令。生成文件放在宿主 `artifacts`，网页会自动列出版本。已配置 qwen-plus 的 Worker 会使用公开场景发起模型请求。
 
 ```powershell
-docker compose exec -T worker python evals/research.py --split development --output /tmp/research-eval-development.json
+docker compose exec -T worker python evals/research.py --cases evals/research-cases-v1.json --allow-model --split development --output /tmp/research-eval-development.json
 docker compose cp worker:/tmp/research-eval-development.json ./artifacts/research-eval-development.json
-docker compose exec -T worker python evals/research.py --split holdout --output /tmp/research-eval-holdout.json
+docker compose exec -T worker python evals/research.py --cases evals/research-cases-v1.json --allow-model --split holdout --output /tmp/research-eval-holdout.json
 docker compose cp worker:/tmp/research-eval-holdout.json ./artifacts/research-eval-holdout.json
 ```
 
@@ -106,6 +106,8 @@ docker compose cp worker:/tmp/research-eval-holdout.json ./artifacts/research-ev
 - **耗时和 Token**用该次执行的真实计数。首次建索引时包括向量化开销。无分母的指标显示为无可计数项。
 
 `--result` 与 `--annotations` 可对已有生成文件合并判读，无需重跑模型。`output_hash` 绑定原始建议，防止把一次评测的判读贴到另一次模型输出。固定保留集由 `evals/research-cases-v1.json` 定义。网页可以切换评测版本和展开漏项或未通过的案例。
+
+新版约定、独立判读流程和成本口径见[复盘评测记录](EVALUATION.md)。在报告顶部点「导出 Markdown」，可下载本次已发布结果。把文件放到项目根目录后，文件中的实验产物路径和论文页码能对应本机材料。导出包含当前观察、下一轮控制条件和证据编号。
 
 浏览器复现从 `web` 目录运行。将 `RUNREVIEW_E2E_WORKSPACE_PARENT` 指向挂载到 Compose 的本机父目录，`RUNREVIEW_WEB_URL` 指向被测实例。自动发现用 `npm run test:e2e -- tests/research-workspace.spec.ts`。准备 `digits-study`、`qa-study`、实测评测文件和公开论文后，设 `RUNREVIEW_LIVE_RESEARCH=1`，再运行 `npm run test:e2e -- tests/research-live.spec.ts --retries=1`。真实模型输出失败时，报告会保留指标、检索片段和校验降级说明，可在时间线确认。
 

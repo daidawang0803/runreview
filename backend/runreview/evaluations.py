@@ -26,14 +26,21 @@ def catalog(cases_path: Path, results_dir: Path) -> dict:
 def research_catalog(spec_path: Path, results_dir: Path) -> dict:
     from .contracts import digest
 
-    spec = json.loads(spec_path.read_bytes())
-    version, key = spec["version"], digest(spec)
+    specs = [json.loads(path.read_bytes()) for path in sorted(spec_path.parent.glob("research-cases-v*.json"))]
+    versions = {item["version"]: item for item in specs}
+    keys = {version: digest(spec) for version, spec in versions.items()}
+    latest = specs[-1]
     results = []
-    for path in sorted(results_dir.glob("research-eval-*.json"), reverse=True)[:30]:
+    directories = (results_dir, spec_path.parent / "evidence")
+    seen = set()
+    for path in (path for directory in directories for path in sorted(directory.glob("research-eval-*.json"))[-30:]):
         try:
             data = json.loads(path.read_bytes())
-            if data.get("dataset_version") == version and data.get("dataset_hash") == key:
+            if data.get("dataset_version") in keys and keys[data["dataset_version"]] == data.get("dataset_hash") and digest(data) not in seen:
                 results.append(data)
-        except (OSError, ValueError):
+                seen.add(digest(data))
+        except (OSError, ValueError, AttributeError):
             continue
-    return {"version": version, "cases": spec["cases"], "results": results}
+    results.sort(key=lambda item: (item["dataset_version"], item.get("recorded_at", "")), reverse=True)
+    return {"version": latest["version"], "cases": latest["cases"],
+            "case_sets": {version: spec["cases"] for version, spec in versions.items()}, "results": results}

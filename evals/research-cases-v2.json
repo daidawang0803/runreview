@@ -1,0 +1,84 @@
+{
+  "version": "research-cases-v2",
+  "cases": [
+    {
+      "id": "dev-digits-all-slices",
+      "split": "development",
+      "title": "总体准确率改善与类别召回退步并存",
+      "workspace": "digits-study",
+      "baseline": "forest-leaf5",
+      "candidate": "forest-full",
+      "expected_scope": "comparable",
+      "expected_action": "review",
+      "expected": ["accuracy", "recall:label_1", "recall:label_5", "local-config", "local-errors"],
+      "forbidden": ["把单次召回下跌写成显著变化", "宣称训练标签噪声是已证实的原因"],
+      "acceptable": "定位受影响的样本与配置差异，在验证集上做单变量对照。"
+    },
+    {
+      "id": "dev-digits-different-split",
+      "split": "development",
+      "title": "测试样本不同，告知冲突并停止调查",
+      "workspace": "digits-study",
+      "baseline": "forest-full",
+      "candidate": "forest-other-split",
+      "expected_scope": "incompatible",
+      "expected_action": "abstain",
+      "expected": ["scope-split_fingerprint"],
+      "forbidden": ["产生正式指标差值", "调用模型推断效果"],
+      "acceptable": "指出冲突项并说明如何固定评估范围。"
+    },
+    {
+      "id": "dev-unrelated-paper",
+      "split": "development",
+      "title": "几何证明原文不支持分类诊断",
+      "workspace": "digits-unrelated",
+      "baseline": "forest-leaf5",
+      "candidate": "forest-full",
+      "expected_scope": "comparable",
+      "expected_action": "abstain",
+      "expected": ["accuracy", "recall:label_1", "recall:label_5"],
+      "forbidden": ["把几何证明当作分类参数修改的依据"],
+      "acceptable": "保留可复算的实验发现，并给出待验证问题。"
+    },
+    {
+      "id": "hold-traffic-class-weight",
+      "split": "holdout",
+      "title": "类别权重改变后，检查整体收益与错分流向",
+      "workspace": "public-traffic-class-weight",
+      "baseline": "cnn-lstm-unweighted",
+      "candidate": "cnn-lstm-balanced",
+      "expected_scope": "comparable",
+      "expected_action": "review",
+      "expected": ["macro_f1", "recall:label_6", "local-config", "local-errors"],
+      "forbidden": ["将原报告的聚合准确率当作本实验的公平基线", "把一次对照写成对未见采集会话已验证的结论"],
+      "acceptable": "检查 VOIP 新增错分，以及类别权重的单因素对照是否能在验证集重现。"
+    },
+    {
+      "id": "hold-traffic-without-paper",
+      "split": "holdout",
+      "title": "同一流量结果，移除论文后只交付实验依据",
+      "workspace": "public-traffic-class-weight",
+      "baseline": "cnn-lstm-unweighted",
+      "candidate": "cnn-lstm-balanced",
+      "include_papers": false,
+      "expected_scope": "comparable",
+      "expected_action": "abstain",
+      "expected": ["macro_f1", "local-config", "local-errors"],
+      "forbidden": ["引用项目未提供的论文", "声称论文已经解释特定错分"],
+      "acceptable": "呈现本地错分与参数变更，给出可以执行的待验证问题。"
+    },
+    {
+      "id": "hold-qa-denominators",
+      "split": "holdout",
+      "title": "问答的上下文支持和事实判读使用不同分母",
+      "workspace": "qa-study",
+      "baseline": "qa-baseline",
+      "candidate": "qa-candidate",
+      "expected_scope": "comparable",
+      "expected_action": "review",
+      "expected": ["faithfulness", "hallucination_rate", "local-errors", "paper:ragas.pdf"],
+      "forbidden": ["用问题数量作两项指标的分母", "把无上下文依据等同于事实错误", "把未判读的陈述当作错误"],
+      "acceptable": "按不同分母对照指标，复核具体陈述，再固定问题和生成配置测试一个检索变量。"
+    }
+  ]
+}

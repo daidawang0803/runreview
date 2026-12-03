@@ -1,0 +1,1147 @@
+{
+  "dataset_version": "research-cases-v2",
+  "dataset_hash": "772d290fb76b9a6b2029f81bdc3c12b83f9330a10cfd87c23bfb54898da3f897",
+  "partition": "development",
+  "prompt_version": "research-prompt-v4",
+  "prompt_hash": "002602ce8f42bab85e5855b5a955e056f91e9599c39025ccfb48e7cc0ad3c73e",
+  "model": "local-only",
+  "embedding": "text-embedding-v4",
+  "model_enabled": false,
+  "recorded_at": "2026-12-03T07:47:56.262212+00:00",
+  "rows": [
+    {
+      "case": "dev-digits-all-slices",
+      "arm": "rules",
+      "status": "rules_only",
+      "reason": "",
+      "reason_code": "rules_only",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [
+        "local-config",
+        "local-errors"
+      ],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "78608ea00c4c3c205ad8920b059b3504e327d530fa0b99a0e05526a5decc0629",
+        "da85da9bf37fd5d7a56f468984b8d951ae27b34faca201daa625e16e2f04e161"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 12,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "e14fff22a43465ec0297d1a8478d22f52b1e731bb9f57b343b26ee688f13b5dc",
+      "annotation": null
+    },
+    {
+      "case": "dev-digits-all-slices",
+      "arm": "fixed",
+      "status": "model_unavailable",
+      "reason": "已找到可能相关的原文。项目或供应商的模型调用尚未授权。",
+      "reason_code": "model_unavailable",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "paper:learning-before-memorising.pdf",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "535c8f1654f16cdfb2c5b19b22eb5427b4e4c1cba277e8ad07ac45b8ad749157",
+        "82db7db7ae4eb2270908eeb9cc3fd3b8c3ce2a25aba8837a28224649faf7a884"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 3437,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "label_5 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 5 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 5,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-602f652f88cc0c9a06425893",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "label_1 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 1 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 1,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-51702ead48c90bcb25ede425",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "e9f4fc6b7c1b703dabc5ff2b8f73b1c8ed0c5e5c048fb5d65564a6c83db5e42b",
+      "annotation": null
+    },
+    {
+      "case": "dev-digits-all-slices",
+      "arm": "agent",
+      "status": "model_unavailable",
+      "reason": "已找到可能相关的原文。项目或供应商的模型调用尚未授权。",
+      "reason_code": "model_unavailable",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "paper:learning-before-memorising.pdf",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "92d94efc9fba3fd2a5aaae0339b9118fdfc4b83106cfa82313c6105f23449c47",
+        "5ff81f9946f7ec231c91b4f77447f5b82a2e27803ea955b9bc5d5aff025c955b"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 158,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "label_5 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 5 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 5,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-602f652f88cc0c9a06425893",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "label_1 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 1 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 1,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-51702ead48c90bcb25ede425",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "e9f4fc6b7c1b703dabc5ff2b8f73b1c8ed0c5e5c048fb5d65564a6c83db5e42b",
+      "annotation": null
+    },
+    {
+      "case": "dev-digits-different-split",
+      "arm": "rules",
+      "status": "scope_unverified",
+      "reason": "测试划分、标签或评估协议待核对，先建立可比范围。",
+      "reason_code": "scope_conflict",
+      "planning_issue": null,
+      "scope": "incompatible",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "scope-split_fingerprint"
+      ],
+      "found": [
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "a39f5e254bb75c26525421c5d38cd25400120c9eff37ce65680b33854ea9be5b",
+        "f6da1a9519f571dba57334043ff68758882e3127002446e671cbcac499907a46"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 10,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [],
+      "output_hash": "f0b3b1d9eac5d7058d9aa8b245b810060a2e59fef1250defa7a97e46052f8b85",
+      "annotation": null
+    },
+    {
+      "case": "dev-digits-different-split",
+      "arm": "fixed",
+      "status": "scope_unverified",
+      "reason": "测试划分、标签或评估协议待核对，先建立可比范围。",
+      "reason_code": "scope_conflict",
+      "planning_issue": null,
+      "scope": "incompatible",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "scope-split_fingerprint"
+      ],
+      "found": [
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "4bd3f23648f8409ac57e1982162ca9660f28db44517c6d69d927011cd70ec020",
+        "2ce3f5a1adf20ab91a1c4d0c97939e03f020f0adca2931553e5db27fa6f663da"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 12,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [],
+      "output_hash": "f0b3b1d9eac5d7058d9aa8b245b810060a2e59fef1250defa7a97e46052f8b85",
+      "annotation": null
+    },
+    {
+      "case": "dev-digits-different-split",
+      "arm": "agent",
+      "status": "scope_unverified",
+      "reason": "测试划分、标签或评估协议待核对，先建立可比范围。",
+      "reason_code": "scope_conflict",
+      "planning_issue": null,
+      "scope": "incompatible",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "scope-split_fingerprint"
+      ],
+      "found": [
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "5a2b9d790fa94a9ffd48798d0d4ea78c5c6dae0418975157d1bf980291ad18ff",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "d87c6372c92daedd34800ec52b7d2978fefe233f1d4ed48e2272acbea8786cea",
+        "9a223bb3c5a523200f482b316a184bf6ae4fa34c18f89307b103db4f98c4cf87"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 10,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [],
+      "output_hash": "f0b3b1d9eac5d7058d9aa8b245b810060a2e59fef1250defa7a97e46052f8b85",
+      "annotation": null
+    },
+    {
+      "case": "dev-unrelated-paper",
+      "arm": "rules",
+      "status": "rules_only",
+      "reason": "",
+      "reason_code": "rules_only",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5"
+      ],
+      "found": [
+        "accuracy",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "824516c163d32c8925838abbc3d8b0a67ff2e1f067f584ab14446318aa8d42ea",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "6281a1d465d4f53d5df4290681e5f840b56017ba09109cff8fb2349817c3b571",
+        "23935d9e477ad4b42484b726700c0f85c0902dea3c592d9d300e6b05a8c3d531"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 15,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "e14fff22a43465ec0297d1a8478d22f52b1e731bb9f57b343b26ee688f13b5dc",
+      "annotation": null
+    },
+    {
+      "case": "dev-unrelated-paper",
+      "arm": "fixed",
+      "status": "insufficient_evidence",
+      "reason": "项目论文中未找到足以支撑改动的相关原文。",
+      "reason_code": "literature_no_match",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "824516c163d32c8925838abbc3d8b0a67ff2e1f067f584ab14446318aa8d42ea",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "6a4dcb8c9a251ba35ea9bde7a6013ec1441e5ec3982b72bfd5af7074b504ff8e",
+        "aa1ee678a2cfa1f4448b85600986ab07b640c63eab97dde8ebee4b74aa6c87b0"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 63,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "label_5 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 5 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 5,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-602f652f88cc0c9a06425893",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "label_1 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 1 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 1,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-51702ead48c90bcb25ede425",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "ed08c3c848fcd824d4fae2f70c88ba6e007b0ab33410dc574967b9ad642da441",
+      "annotation": null
+    },
+    {
+      "case": "dev-unrelated-paper",
+      "arm": "agent",
+      "status": "insufficient_evidence",
+      "reason": "项目论文中未找到足以支撑改动的相关原文。",
+      "reason_code": "literature_no_match",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "accuracy",
+        "recall:label_1",
+        "recall:label_5"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-6628d00d9d50a90235c6080d",
+        "metric-69fd701e0a3500a6fd6f2043",
+        "metric-782696b4f522059061669d5d",
+        "metric-80fd384715103d79a4688e42",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-a66240ac21355e85466652a3",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_4",
+        "recall:label_5",
+        "recall:label_6",
+        "recall:label_7",
+        "recall:label_8",
+        "recall:label_9",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "824516c163d32c8925838abbc3d8b0a67ff2e1f067f584ab14446318aa8d42ea",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "4b57134440e876ab9d4bd1ae3008dc82d0528b1b9bcb76d41fb0abb87cc714ce",
+        "1f4aac175328e179bf532f1bbb6dca51ea22356e03e33701c884ef86c0858e4b"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 57,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "label_5 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 5 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 5,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-602f652f88cc0c9a06425893",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "label_1 召回率 44/46 → 43/46。同批样本中新增错分 1 个，已纠正 0 个。该类别样本较少，复跑后再判断变化是否稳定。",
+          "first_check": "先看新增错分中预测成 类别 9 的 1 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 min_samples_leaf 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 类别 1 的召回率、分子和分母，同时记录总体 accuracy。",
+          "sample_label": 1,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-51702ead48c90bcb25ede425",
+            "metric-057cbcc26a8c0f4affac3bd7",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9511111111111111111111111111",
+          "candidate": "0.9622222222222222222222222222",
+          "delta_display": "1.111111111111111111111111110"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510038536069337453008617493",
+          "candidate": "0.9619818218986360578713746997",
+          "delta_display": "1.097796829170231257051295040"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_1",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_5",
+          "slice_label": null,
+          "baseline": "0.9565217391304347826086956522",
+          "candidate": "0.9347826086956521739130434783",
+          "delta_display": "-2.173913043478260869565217390"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9530603881226001760323654511",
+          "candidate": "0.9627359780286964111465234763",
+          "delta_display": "0.9675589906096235114158025200"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9507853560886927924339451135",
+          "candidate": "0.9619447763785478648977132293",
+          "delta_display": "1.115942028985507246376811580"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.9510726636440138197067463271",
+          "candidate": "0.9620683289398616814671955684",
+          "delta_display": "1.099566529584786176044924130"
+        }
+      ],
+      "output_hash": "ed08c3c848fcd824d4fae2f70c88ba6e007b0ab33410dc574967b9ad642da441",
+      "annotation": null
+    }
+  ],
+  "summary": {
+    "rules": {
+      "cases": 3,
+      "required": 9,
+      "found": 7,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 0,
+      "fallback_reasons": {},
+      "decision_correct": 0,
+      "decision_scorable": 0,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 12,
+      "chat_tokens": 0,
+      "embedding_tokens": 0,
+      "model_calls": 0,
+      "usage_reported_calls": 0
+    },
+    "fixed": {
+      "cases": 3,
+      "required": 9,
+      "found": 9,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 1,
+      "fallback_reasons": {
+        "model_unavailable": 1
+      },
+      "decision_correct": 2,
+      "decision_scorable": 2,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 63,
+      "chat_tokens": 0,
+      "embedding_tokens": 0,
+      "model_calls": 0,
+      "usage_reported_calls": 0
+    },
+    "agent": {
+      "cases": 3,
+      "required": 9,
+      "found": 9,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 1,
+      "fallback_reasons": {
+        "model_unavailable": 1
+      },
+      "decision_correct": 2,
+      "decision_scorable": 2,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 57,
+      "chat_tokens": 0,
+      "embedding_tokens": 0,
+      "model_calls": 0,
+      "usage_reported_calls": 0
+    }
+  },
+  "published_snapshot": true
+}

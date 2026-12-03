@@ -1,0 +1,1222 @@
+{
+  "dataset_version": "research-cases-v2",
+  "dataset_hash": "772d290fb76b9a6b2029f81bdc3c12b83f9330a10cfd87c23bfb54898da3f897",
+  "partition": "holdout",
+  "prompt_version": "research-prompt-v4",
+  "prompt_hash": "002602ce8f42bab85e5855b5a955e056f91e9599c39025ccfb48e7cc0ad3c73e",
+  "model": "qwen-plus",
+  "embedding": "text-embedding-v4",
+  "model_enabled": true,
+  "recorded_at": "2026-12-03T07:49:03.883874+00:00",
+  "rows": [
+    {
+      "case": "hold-traffic-class-weight",
+      "arm": "rules",
+      "status": "rules_only",
+      "reason": "",
+      "reason_code": "rules_only",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "macro_f1",
+        "recall:label_6",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [
+        "local-config",
+        "local-errors",
+        "recall:label_6"
+      ],
+      "model": null,
+      "corpus_version": "728a9fcb83654a9941755340b9cc77d3fbeaf27980e12b6f2aee406931df3403",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "8e7b62be41ad21d7dee845c9aa4e217626eaec559b02ab1d02f967d24222b391",
+        "cac47d887ba384c886bebcd4122ddd94af705b4a47af74b3dc2cbf70e6b62c27"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 11,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "e14fff22a43465ec0297d1a8478d22f52b1e731bb9f57b343b26ee688f13b5dc",
+      "annotation": null
+    },
+    {
+      "case": "hold-traffic-class-weight",
+      "arm": "fixed",
+      "status": "insufficient_evidence",
+      "reason": "原文可定位，具体解释或验证方案缺少足够支持。",
+      "reason_code": "insufficient_support",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "macro_f1",
+        "recall:label_6",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "paper:project-report.pdf",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [
+        "recall:label_6"
+      ],
+      "model": "qwen-plus",
+      "corpus_version": "728a9fcb83654a9941755340b9cc77d3fbeaf27980e12b6f2aee406931df3403",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "29007db9aa603864026e6e542d43b3b395b4fe5ce212453ab18914e7e648806d",
+        "3f70ddaab9e8dcb4a8902aa89b31868b228b3059279258c15f9f82f7078a5ac7"
+      ],
+      "usage": {
+        "model_calls": 2,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 14811,
+        "output_tokens": 435,
+        "usage_reported_calls": 2,
+        "elapsed_ms": 12697,
+        "embedding_tokens": 280,
+        "embedding_requests": 4
+      },
+      "search_method": "hybrid",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "VPN-CHAT 召回率 49/239 → 33/239。同批样本中新增错分 27 个，已纠正 11 个。",
+          "first_check": "先看新增错分中预测成 CHAT 的 22 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-CHAT 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 8,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-ca100f5b4dae84002d73521c",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "VPN-BROWSING 召回率 277/500 → 167/500。同批样本中新增错分 110 个，已纠正 0 个。",
+          "first_check": "先看新增错分中预测成 BROWSING 的 54 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-BROWSING 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 7,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-80fd384715103d79a4688e42",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "45f3e5380f36abad52330f12efa65f23bc0a3353c0fe7a8c8697581de5a4588d",
+      "annotation": null
+    },
+    {
+      "case": "hold-traffic-class-weight",
+      "arm": "agent",
+      "status": "insufficient_evidence",
+      "reason": "原文可定位，具体解释或验证方案缺少足够支持。",
+      "reason_code": "insufficient_support",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "macro_f1",
+        "recall:label_6",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "paper:project-report.pdf",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [
+        "recall:label_6"
+      ],
+      "model": "qwen-plus",
+      "corpus_version": "728a9fcb83654a9941755340b9cc77d3fbeaf27980e12b6f2aee406931df3403",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "92643cd2b1a93a4ecbac0e3bc6236b0a0c1415dc5043c4338a3254b676f1acb5",
+        "673eab97f9ca1b62b09262dc21a5342bd4ce66fcfa3fc449c5a33893749a875f"
+      ],
+      "usage": {
+        "model_calls": 3,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 19798,
+        "output_tokens": 438,
+        "usage_reported_calls": 3,
+        "elapsed_ms": 12386,
+        "embedding_tokens": 293,
+        "embedding_requests": 4
+      },
+      "search_method": "hybrid",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "VPN-CHAT 召回率 49/239 → 33/239。同批样本中新增错分 27 个，已纠正 11 个。",
+          "first_check": "先看新增错分中预测成 CHAT 的 22 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-CHAT 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 8,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-ca100f5b4dae84002d73521c",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "VPN-BROWSING 召回率 277/500 → 167/500。同批样本中新增错分 110 个，已纠正 0 个。",
+          "first_check": "先看新增错分中预测成 BROWSING 的 54 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-BROWSING 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 7,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-80fd384715103d79a4688e42",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "45f3e5380f36abad52330f12efa65f23bc0a3353c0fe7a8c8697581de5a4588d",
+      "annotation": null
+    },
+    {
+      "case": "hold-traffic-without-paper",
+      "arm": "rules",
+      "status": "rules_only",
+      "reason": "",
+      "reason_code": "rules_only",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "macro_f1",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [
+        "local-config",
+        "local-errors"
+      ],
+      "model": null,
+      "corpus_version": "b2db1ae6485946163c314f0b7950746344ebc419ef1040ff1bc63e7df1ea6be1",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "017a02a326cb4a7244a2787f1d331a63f7af68d6532cf297c9c4b499d9cff42e",
+        "f25ae848aad436f22e968a4ce1f80626a674ebe850e2b50cb4f7142956673b13"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 8,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "e14fff22a43465ec0297d1a8478d22f52b1e731bb9f57b343b26ee688f13b5dc",
+      "annotation": null
+    },
+    {
+      "case": "hold-traffic-without-paper",
+      "arm": "fixed",
+      "status": "insufficient_evidence",
+      "reason": "项目论文中未找到足以支撑改动的相关原文。",
+      "reason_code": "literature_no_match",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "macro_f1",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "b2db1ae6485946163c314f0b7950746344ebc419ef1040ff1bc63e7df1ea6be1",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "25b7ff4544b7a3e220bf99b9e2b57a5a5d3d480963d69c4fc4d48d8e77ba7c58",
+        "022ddcd445b32edff69ef5d01b9d5376d9ee632cb16c2cf1d676182f9a18959d"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 32,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "VPN-CHAT 召回率 49/239 → 33/239。同批样本中新增错分 27 个，已纠正 11 个。",
+          "first_check": "先看新增错分中预测成 CHAT 的 22 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-CHAT 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 8,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-ca100f5b4dae84002d73521c",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "VPN-BROWSING 召回率 277/500 → 167/500。同批样本中新增错分 110 个，已纠正 0 个。",
+          "first_check": "先看新增错分中预测成 BROWSING 的 54 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-BROWSING 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 7,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-80fd384715103d79a4688e42",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "45f3e5380f36abad52330f12efa65f23bc0a3353c0fe7a8c8697581de5a4588d",
+      "annotation": null
+    },
+    {
+      "case": "hold-traffic-without-paper",
+      "arm": "agent",
+      "status": "insufficient_evidence",
+      "reason": "项目论文中未找到足以支撑改动的相关原文。",
+      "reason_code": "literature_no_match",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "abstain",
+      "required": [
+        "macro_f1",
+        "local-config",
+        "local-errors"
+      ],
+      "found": [
+        "accuracy",
+        "local-config",
+        "local-errors",
+        "macro_f1",
+        "metric-057cbcc26a8c0f4affac3bd7",
+        "metric-51702ead48c90bcb25ede425",
+        "metric-57da07d5141e6060b4c7e8c2",
+        "metric-602f652f88cc0c9a06425893",
+        "metric-782696b4f522059061669d5d",
+        "metric-8efb910b6adf792219a12b38",
+        "metric-9ffa27946f3a5ec7ca8ab26a",
+        "metric-b2fa1dd7df1667c682e05a74",
+        "metric-b822084807efca4ffc480e34",
+        "metric-ca100f5b4dae84002d73521c",
+        "metric-dbfd071f35652cb91007e5fd",
+        "metric-e84a778e4b6fcf69ab7505b1",
+        "recall:label_0",
+        "recall:label_1",
+        "recall:label_10",
+        "recall:label_11",
+        "recall:label_12",
+        "recall:label_13",
+        "recall:label_2",
+        "recall:label_3",
+        "recall:label_5",
+        "recall:label_8",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [],
+      "model": null,
+      "corpus_version": "b2db1ae6485946163c314f0b7950746344ebc419ef1040ff1bc63e7df1ea6be1",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "3f3e2313f13d20d12f0aacb12746ac2d7a4732a1e02110f22d1b11fd1aa6ffe8",
+        "4bcb7f0a89551c872446e49fd306f9ebe593159be7d6fff3710d77d08fa9b062"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 3,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 31,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "VPN-CHAT 召回率 49/239 → 33/239。同批样本中新增错分 27 个，已纠正 11 个。",
+          "first_check": "先看新增错分中预测成 CHAT 的 22 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-CHAT 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 8,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-ca100f5b4dae84002d73521c",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        },
+        {
+          "question": "VPN-BROWSING 召回率 277/500 → 167/500。同批样本中新增错分 110 个，已纠正 0 个。",
+          "first_check": "先看新增错分中预测成 BROWSING 的 54 个样本，核对它们的输入与标注。",
+          "variable": "以同一实现跑两组，仅切换 class_weight 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "对照 VPN-BROWSING 的召回率、分子和分母，同时记录总体 macro_f1。",
+          "sample_label": 7,
+          "sample_category": "new",
+          "evidence_ids": [
+            "metric-80fd384715103d79a4688e42",
+            "metric-b822084807efca4ffc480e34",
+            "local-config",
+            "local-errors"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "accuracy",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4767381076842655514898065865",
+          "candidate": "0.4106116048092002090956612650",
+          "delta_display": "-6.612650287506534239414532150"
+        },
+        {
+          "metric": "macro_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3579895308287686462957486869",
+          "candidate": "0.3418643809024663350014120416",
+          "delta_display": "-1.612514992630231129433664530"
+        },
+        {
+          "metric": "recall",
+          "slice_key": "label_8",
+          "slice_label": "VPN-CHAT",
+          "baseline": "0.2050209205020920502092050209",
+          "candidate": "0.1380753138075313807531380753",
+          "delta_display": "-6.694560669456066945606694560"
+        },
+        {
+          "metric": "precision",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4190834648730974220765884099",
+          "candidate": "0.4201584991787655459765762145",
+          "delta_display": "0.1075034305668123899987804600"
+        },
+        {
+          "metric": "recall",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.3654450873412424903376480809",
+          "candidate": "0.355489110215215203840158783",
+          "delta_display": "-0.9955977126027286497489297900"
+        },
+        {
+          "metric": "weighted_f1",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4478700238334281905063781665",
+          "candidate": "0.4050479472940286554572974592",
+          "delta_display": "-4.282207653939953504908070730"
+        }
+      ],
+      "output_hash": "45f3e5380f36abad52330f12efa65f23bc0a3353c0fe7a8c8697581de5a4588d",
+      "annotation": null
+    },
+    {
+      "case": "hold-qa-denominators",
+      "arm": "rules",
+      "status": "rules_only",
+      "reason": "",
+      "reason_code": "rules_only",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "faithfulness",
+        "hallucination_rate",
+        "local-errors",
+        "paper:ragas.pdf"
+      ],
+      "found": [
+        "faithfulness",
+        "hallucination_rate",
+        "metric-27e5d7dea45ba03fc32fde18",
+        "metric-7990033f82671fff808bfe1a",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [
+        "local-errors",
+        "paper:ragas.pdf"
+      ],
+      "model": null,
+      "corpus_version": "727ce95fe55c99adf3c9e771422de0eab73874ba50a9cdd9415f777ed75862c3",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "678684ffc8b6ecd42060c1d020c3b998616329ccef217c1149469d4dcdebdea0",
+        "e62c846cfdeabb1d95426cb76c6041c247d7c59cb26a2967652dea52aa68aa6a"
+      ],
+      "usage": {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "invalid_queries": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usage_reported_calls": 0,
+        "elapsed_ms": 8,
+        "embedding_tokens": 0,
+        "embedding_requests": 0
+      },
+      "search_method": "lexical",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [],
+      "checks": [
+        {
+          "metric": "faithfulness",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.6",
+          "candidate": "0.6666666666666666666666666667",
+          "delta_display": "6.666666666666666666666666670"
+        },
+        {
+          "metric": "hallucination_rate",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4",
+          "candidate": "0",
+          "delta_display": "-40.0"
+        }
+      ],
+      "output_hash": "e14fff22a43465ec0297d1a8478d22f52b1e731bb9f57b343b26ee688f13b5dc",
+      "annotation": null
+    },
+    {
+      "case": "hold-qa-denominators",
+      "arm": "fixed",
+      "status": "model_unavailable",
+      "reason": "模型建议生成未完成，保留已发现的证据。",
+      "reason_code": "draft_validation_failed",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "faithfulness",
+        "hallucination_rate",
+        "local-errors",
+        "paper:ragas.pdf"
+      ],
+      "found": [
+        "faithfulness",
+        "hallucination_rate",
+        "local-config",
+        "local-errors",
+        "metric-27e5d7dea45ba03fc32fde18",
+        "metric-7990033f82671fff808bfe1a",
+        "paper:ragas.pdf",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [],
+      "model": "qwen-plus",
+      "corpus_version": "727ce95fe55c99adf3c9e771422de0eab73874ba50a9cdd9415f777ed75862c3",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "074b96e61ad66c9724c25b754b4aa937c0baad0b7cc42391fc6cc895c00719dc",
+        "0e904d5e317799e64293837b77ee17bb4ca04bd495ed0598799da1462dc82f72"
+      ],
+      "usage": {
+        "model_calls": 2,
+        "tool_calls": 3,
+        "invalid_queries": 2,
+        "input_tokens": 5905,
+        "output_tokens": 827,
+        "usage_reported_calls": 2,
+        "elapsed_ms": 22170,
+        "embedding_tokens": 7505,
+        "embedding_requests": 15
+      },
+      "search_method": "hybrid",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "faithfulness 60.00% → 66.67%。",
+          "first_check": "逐条核对缺乏检索上下文支持的陈述，同时保留单独的事实判读。",
+          "variable": "以同一实现跑两组，仅切换 top_k 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "按相同口径记录两组的 faithfulness，比较差值和各次复跑结果。",
+          "sample_label": null,
+          "sample_category": null,
+          "evidence_ids": [
+            "metric-7990033f82671fff808bfe1a",
+            "local-config"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "faithfulness",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.6",
+          "candidate": "0.6666666666666666666666666667",
+          "delta_display": "6.666666666666666666666666670"
+        },
+        {
+          "metric": "hallucination_rate",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4",
+          "candidate": "0",
+          "delta_display": "-40.0"
+        }
+      ],
+      "output_hash": "89cd94ce8b708827b93c76095fe0ce8e99ad1911ee313de806a3d8a7dd5e7784",
+      "annotation": null
+    },
+    {
+      "case": "hold-qa-denominators",
+      "arm": "agent",
+      "status": "model_unavailable",
+      "reason": "模型建议生成未完成，保留已发现的证据。",
+      "reason_code": "draft_validation_failed",
+      "planning_issue": null,
+      "scope": "comparable",
+      "gate": true,
+      "expected_action": "review",
+      "required": [
+        "faithfulness",
+        "hallucination_rate",
+        "local-errors",
+        "paper:ragas.pdf"
+      ],
+      "found": [
+        "faithfulness",
+        "hallucination_rate",
+        "local-config",
+        "local-errors",
+        "metric-27e5d7dea45ba03fc32fde18",
+        "metric-7990033f82671fff808bfe1a",
+        "paper:ragas.pdf",
+        "scope-dataset_snapshot_id",
+        "scope-eval_protocol_version",
+        "scope-split_fingerprint",
+        "scope-task"
+      ],
+      "missed": [],
+      "model": "qwen-plus",
+      "corpus_version": "727ce95fe55c99adf3c9e771422de0eab73874ba50a9cdd9415f777ed75862c3",
+      "index_version": "pymupdf-blocks-v1",
+      "bundle_versions": [
+        "1c29c35d5e6c101b94044367cdb9cac8427d9ce68d5f786004caf0775cc9b5af",
+        "0d19a07e5fb5cc12c6c1981e5c24ae9837439ce3ac4c7c9e0b0664a33156af7a"
+      ],
+      "usage": {
+        "model_calls": 3,
+        "tool_calls": 3,
+        "invalid_queries": 2,
+        "input_tokens": 6830,
+        "output_tokens": 789,
+        "usage_reported_calls": 3,
+        "elapsed_ms": 21784,
+        "embedding_tokens": 7508,
+        "embedding_requests": 15
+      },
+      "search_method": "hybrid",
+      "suggestions": [],
+      "citation_check": 0,
+      "pending_questions": [
+        {
+          "question": "faithfulness 60.00% → 66.67%。",
+          "first_check": "逐条核对缺乏检索上下文支持的陈述，同时保留单独的事实判读。",
+          "variable": "以同一实现跑两组，仅切换 top_k 的基线值和候选值，其他参数保持一致。",
+          "controls": "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。",
+          "measure": "按相同口径记录两组的 faithfulness，比较差值和各次复跑结果。",
+          "sample_label": null,
+          "sample_category": null,
+          "evidence_ids": [
+            "metric-7990033f82671fff808bfe1a",
+            "local-config"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "metric": "faithfulness",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.6",
+          "candidate": "0.6666666666666666666666666667",
+          "delta_display": "6.666666666666666666666666670"
+        },
+        {
+          "metric": "hallucination_rate",
+          "slice_key": null,
+          "slice_label": null,
+          "baseline": "0.4",
+          "candidate": "0",
+          "delta_display": "-40.0"
+        }
+      ],
+      "output_hash": "89cd94ce8b708827b93c76095fe0ce8e99ad1911ee313de806a3d8a7dd5e7784",
+      "annotation": null
+    }
+  ],
+  "summary": {
+    "rules": {
+      "cases": 3,
+      "required": 11,
+      "found": 4,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 0,
+      "fallback_reasons": {},
+      "decision_correct": 0,
+      "decision_scorable": 0,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 8,
+      "chat_tokens": 0,
+      "embedding_tokens": 0,
+      "model_calls": 0,
+      "usage_reported_calls": 0
+    },
+    "fixed": {
+      "cases": 3,
+      "required": 11,
+      "found": 10,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 1,
+      "fallback_reasons": {
+        "draft_validation_failed": 1
+      },
+      "decision_correct": 1,
+      "decision_scorable": 1,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 12697,
+      "chat_tokens": 21978,
+      "embedding_tokens": 7785,
+      "model_calls": 4,
+      "usage_reported_calls": 4
+    },
+    "agent": {
+      "cases": 3,
+      "required": 11,
+      "found": 10,
+      "citations_valid": 0,
+      "citations": 0,
+      "citation_supported": 0,
+      "citation_reviewed": 0,
+      "claims_unfounded": 0,
+      "claims_reviewed": 0,
+      "testable": 0,
+      "suggestions_reviewed": 0,
+      "fallbacks": 1,
+      "fallback_reasons": {
+        "draft_validation_failed": 1
+      },
+      "decision_correct": 1,
+      "decision_scorable": 1,
+      "eligible_but_abstained": 0,
+      "gate_passes": 3,
+      "gate_cases": 3,
+      "forbidden_violations": 0,
+      "forbidden_reviewed": 0,
+      "median_ms": 12386,
+      "chat_tokens": 27855,
+      "embedding_tokens": 7801,
+      "model_calls": 6,
+      "usage_reported_calls": 6
+    }
+  },
+  "published_snapshot": true
+}
