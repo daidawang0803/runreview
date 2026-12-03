@@ -94,10 +94,11 @@ class Repository:
 
     def create_review(self, project_id: str, baseline_id: str, candidate_id: str, provider_override: str | None = None,
                       *, research: bool = False, preferences=(), preference_owner: str | None = None,
-                      use_project_baseline: bool = False):
+                      use_project_baseline: bool = False, saved_output_preference: str | None = None):
         with self.engine.begin() as conn:
             return self.enqueue(conn, project_id, baseline_id, candidate_id, provider_override, research=research,
-                                preferences=preferences, preference_owner=preference_owner, use_project_baseline=use_project_baseline)
+                                preferences=preferences, preference_owner=preference_owner, use_project_baseline=use_project_baseline,
+                                saved_output_preference=saved_output_preference)
 
     def run_external_id(self, project_id: str, run_id: str) -> str:
         with self.engine.connect() as conn:
@@ -108,7 +109,7 @@ class Repository:
 
     def enqueue(self, conn, project_id: str, baseline_id: str, candidate_id: str, provider_override: str | None = None,
                 *, research: bool = False, preferences=(), preference_owner: str | None = None,
-                use_project_baseline: bool = False):
+                use_project_baseline: bool = False, saved_output_preference: str | None = None):
         if baseline_id == candidate_id:
             raise Problem(422, "SAME_RUN", "请选择两次不同的实验。")
         project = self.require_project(conn, project_id)
@@ -142,11 +143,56 @@ class Repository:
             from .research_agent import PROMPT_HASH
 
             snapshot["research"] = {"directory": workspace["directory"], "papers": workspace["papers"],
-                                    "pipeline_version": "research-graph-v3",
+                                    "pipeline_version": "research-graph-v4",
                                     "prompt_hash": PROMPT_HASH,
                                     "embedding_model": self.settings.embedding_model}
             if preferences:
                 snapshot["research"].update(preferences=list(preferences), preference_owner=preference_owner)
+            if saved_output_preference:
+                snapshot["research"]["saved_output_preference"] = saved_output_preference
+        return self._insert_review(conn, project_id, baseline_id, candidate_id, version, snapshot)
+
+    def create_feedback_review(self, project_id: str, source_id: str, owner: str, feedback: dict):
+        from .research_agent import PROMPT_HASH
+
+        with self.engine.begin() as conn:
+            source = self.require_review(conn, project_id, source_id)
+            saved = conn.scalar(select(reports.c.payload).where(reports.c.review_id == source_id))
+            diagnosis = (saved or {}).get("research_diagnosis")
+            original = source["snapshot"].get("research")
+            if not diagnosis or not original:
+                raise Problem(409, "FEEDBACK_UNAVAILABLE", "请在已完成的科研复盘报告中提交反馈。")
+            if original.get("feedback_owner") not in {None, owner}:
+                raise Problem(404, "REVIEW_NOT_FOUND", "找不到可修改的复盘。")
+            target = feedback.get("target")
+            if target:
+                field = "suggestions" if target["kind"] == "suggestion" else "pending_questions"
+                items = diagnosis.get(field, [])
+                if target["index"] >= len(items):
+                    raise Problem(422, "FEEDBACK_TARGET_MISSING", "这条建议在来源报告中已不可用。")
+                item = items[target["index"]]
+                label = item.get("variable") if field == "suggestions" else item.get("question")
+                valid_checks = {check["evidence_id"] for check in saved["checks"]}
+                feedback = feedback | {"target": target | {"label": label or "", "evidence_ids": [
+                    key for key in item.get("evidence_ids", []) if key in valid_checks
+                ]}}
+            workspace = conn.scalar(select(research_workspaces.c.profile).where(research_workspaces.c.project_id == project_id))
+            research = original | {"prompt_hash": PROMPT_HASH, "pipeline_version": "research-graph-v4",
+                                   "feedback": feedback | {"source_review_id": source_id},
+                                   "feedback_owner": owner}
+            if research.get("preference_owner") != owner:
+                research = {key: value for key, value in research.items()
+                            if key not in {"preferences", "preference_owner", "saved_output_preference"}}
+            snapshot = source["snapshot"] | {
+                "research": research, "profile": self.settings.profile(),
+                "workspace": source["snapshot"]["workspace"] | {"allow_external_model": bool(
+                    (workspace or {}).get("allow_external_model"))},
+            }
+            return self._insert_review(conn, project_id, source["baseline_id"], source["candidate_id"],
+                                       source["rule_version"], snapshot)
+
+    @staticmethod
+    def _insert_review(conn, project_id: str, baseline_id: str, candidate_id: str, version: int, snapshot: dict):
         key = digest([project_id, baseline_id, candidate_id, snapshot])
         inserted = conn.execute(insert(reviews).values(
             id=str(uuid4()), project_id=project_id, baseline_id=baseline_id, candidate_id=candidate_id,

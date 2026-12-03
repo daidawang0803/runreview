@@ -25,12 +25,16 @@ export type PaperBaseline = { id: string; title: string; method: string; paper: 
   value: string; candidate_value: string | null; candidate_unit: string | null; candidate_definition: string | null;
   reference_delta: string | null; delta_unit: string | null; status: string; reason: string; notes: string; file_hash?: string };
 type PaperCitation = { title: string; path: string; page: number; section: string; file_hash: string };
+export type FeedbackTarget = { kind: "suggestion" | "question"; index: number };
 export type Diagnosis = {
   status: string; reason: string; trace: string[]; model: string | null; prompt_version: string;
   prompt_hash?: string; reason_code?: string;
   index_version: string; corpus_version: string; embedding_model: string; search_method: string;
   embedding_requests: number; embedding_tokens: number; notes: string[]; constraints: string[]; preferences: string[];
   profile_version?: string; notes_version?: string;
+  preference_usage?: { supplied_to: string[]; applied?: string };
+  feedback?: { text: string; source_review_id: string; target?: FeedbackTarget & { label?: string };
+    supplied_to: string[]; applied_to_saved_outputs: boolean };
   facts: { id: string; kind: string; data: unknown }[];
   excerpts: (PaperCitation & { id: string; body: string })[];
   pending_questions?: { question: string; first_check?: string; variable?: string; controls?: string; measure?: string;

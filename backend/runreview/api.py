@@ -56,6 +56,16 @@ class NewSchedule(Contract):
 
 class PreferenceInput(Contract):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    prefer_saved_outputs: bool | None = None
+
+
+class FeedbackTarget(Contract):
+    kind: Literal["suggestion", "question"]
+    index: Annotated[int, Field(ge=0, le=1)]
+
+
+class ReviewFeedbackInput(PreferenceInput):
+    target: FeedbackTarget | None = None
 
 
 class ContextInput(Contract):
@@ -86,6 +96,14 @@ def researcher(request: Request) -> UUID | None:
         return UUID(request.cookies.get(COOKIE, ""))
     except ValueError:
         return None
+
+
+def ensure_researcher(request: Request, response: Response) -> UUID:
+    owner = researcher(request)
+    if owner is None:
+        owner = uuid4()
+        response.set_cookie(COOKIE, str(owner), httponly=True, samesite="strict", max_age=31_536_000)
+    return owner
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -177,25 +195,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/research/preferences")
     def list_preferences(request: Request, response: Response):
-        owner = researcher(request)
-        if owner is None:
-            owner = uuid4()
-            response.set_cookie(COOKIE, str(owner), httponly=True, samesite="strict", max_age=31_536_000)
+        owner = ensure_researcher(request, response)
         return {"enabled": preferences.enabled, "items": preferences.list(owner) if preferences.enabled else []}
 
     @app.post("/api/v1/research/preferences", status_code=201)
-    def remember(body: PreferenceInput, request: Request):
-        owner = researcher(request)
-        if owner is None:
-            raise Problem(409, "MEMORY_SESSION_REQUIRED", "请打开个人偏好后再保存")
-        return {"items": preferences.add(owner, body.text)}
+    def remember(body: PreferenceInput, request: Request, response: Response):
+        owner = ensure_researcher(request, response)
+        return {"items": preferences.add(owner, body.text, bool(body.prefer_saved_outputs))}
 
     @app.put("/api/v1/research/preferences/{memory_id}")
     def revise_preference(memory_id: UUID, body: PreferenceInput, request: Request):
         owner = researcher(request)
         if owner is None:
             raise Problem(404, "PREFERENCE_NOT_FOUND", "找不到这条偏好")
-        return {"items": preferences.change(owner, memory_id, body.text)}
+        return {"items": preferences.change(owner, memory_id, body.text, body.prefer_saved_outputs)}
 
     @app.delete("/api/v1/research/preferences/{memory_id}")
     def forget(memory_id: UUID, request: Request):
@@ -302,24 +315,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         personal = []
         if owner and workspace and body.mode == "research" and preferences.enabled:
             profile = next((item["profile"] for item in workspace.list() if item["project_id"] == project_id), {})
-            if profile.get("allow_external_model"):
-                personal = preferences.shortlist(owner, profile.get("task", "classification"))
+            personal = preferences.shortlist(owner, profile.get("task", "classification"),
+                                             semantic=profile.get("allow_external_model", False))
         review_id, created = repo.create_review(project_id, str(body.baseline_id), str(body.candidate_id), override,
                                                research=body.mode == "research", preferences=[p["text"] for p in personal],
                                                preference_owner=digest(str(owner)) if personal else None,
-                                               use_project_baseline=body.use_project_baseline)
+                                               use_project_baseline=body.use_project_baseline,
+                                               saved_output_preference=next((p["text"] for p in personal if p["prefer_saved_outputs"]), None))
         response.status_code = 202 if created else 200
         log.info("Review %s %s", review_id, "queued" if created else "reused")
         return {"review_id": review_id, "created": created}
 
+    @app.post(review + "/feedback")
+    def revisit(project_id: Key, review_id: UUID, body: ReviewFeedbackInput, request: Request, response: Response):
+        owner = ensure_researcher(request, response)
+        feedback = body.model_dump(mode="json", exclude_none=True)
+        new_id, created = repo.create_feedback_review(project_id, str(review_id), digest(str(owner)), feedback)
+        response.status_code = 202 if created else 200
+        return {"review_id": new_id, "created": created}
+
     @app.get(review)
-    def detail(project_id: Key, review_id: UUID, request: Request, before_event: Annotated[int | None, Query(ge=1)] = None):
+    def detail(project_id: Key, review_id: UUID, request: Request, response: Response,
+               before_event: Annotated[int | None, Query(ge=1)] = None):
         result = repo.details(project_id, str(review_id), before_event)
         diagnosis = (result["report"] or {}).get("research_diagnosis")
         if diagnosis:
+            viewer = digest(str(researcher(request)))
             owner = diagnosis.pop("preference_owner", None)
-            if owner and owner != digest(str(researcher(request))):
+            if owner and owner != viewer:
                 diagnosis["preferences"] = []
+                diagnosis.pop("preference_usage", None)
+            feedback_owner = diagnosis.pop("feedback_owner", None)
+            if feedback_owner and feedback_owner != viewer:
+                diagnosis.pop("feedback", None)
+            if owner or feedback_owner:
+                response.headers["Cache-Control"] = "no-store"
         return result
 
     @app.get(review + "/evidence/{evidence_id}")

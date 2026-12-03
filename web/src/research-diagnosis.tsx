@@ -1,10 +1,12 @@
-import type { Diagnosis } from "./api";
+import { useRef, useState } from "react";
+import type { Diagnosis, FeedbackTarget } from "./api";
+import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
 import type { SampleFocus } from "./sample-review";
 
 const statuses: Record<string, string> = {
   recommended: "原文支持待验证方法", insufficient_evidence: "证据不足", model_unavailable: "模型核验未完成",
-  scope_unverified: "评估口径待核实",
+  scope_unverified: "评估口径待核实", local_review: "先复核已有结果",
 };
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
@@ -12,6 +14,17 @@ const pdf = (base: string, paper: { path: string; page: number; file_hash: strin
 export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSamples }: {
   report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSamples: (focus: SampleFocus) => void;
 }) {
+  const [target, setTarget] = useState<FeedbackTarget | null>(null);
+  const feedbackPanel = useRef<HTMLDetailsElement>(null);
+  const canRevisit = report.status !== "scope_unverified";
+  function selectTarget(next: FeedbackTarget) {
+    setTarget(next);
+    if (feedbackPanel.current) {
+      feedbackPanel.current.open = true;
+      feedbackPanel.current.scrollIntoView({block: "nearest"});
+      feedbackPanel.current.querySelector("textarea")?.focus();
+    }
+  }
   const evidence = (id: string) => {
     const fact = report.facts.find(item => item.id === id);
     if (!fact) return <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button>;
@@ -23,13 +36,28 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
   return <section className="panel research-section research-diagnosis" aria-label="研究诊断">
     <div className="panel-title"><h2>下一步验证</h2><span className="badge">{statuses[report.status] || report.status}</span></div>
     {report.reason && <p>{report.reason}</p>}
+    {(report.feedback || report.preference_usage) &&
+      <section className="research-feedback" aria-label="反馈与偏好使用">
+        <h3>反馈与偏好使用</h3>
+        {report.feedback && <>
+          <p>本次要求 · {report.feedback.text} <a href={`#review/${report.feedback.source_review_id}`}>查看来源报告</a></p>
+          {report.feedback.target?.label && <p className="muted">对应原报告 · {report.feedback.target.label}</p>}
+          <p>{report.feedback.applied_to_saved_outputs ? "影响了「下一步验证」：先核对已有结果。" :
+            report.feedback.supplied_to.length > 0 ? "已供模型参考 · " + report.feedback.supplied_to.join("、") :
+              "已记录本次要求，本次调查未将它送入模型。"}</p>
+        </>}
+        {report.preference_usage?.applied && <p>「{report.preference_usage.applied}」已应用到下一步验证，先核对已有结果。</p>}
+        {!!report.preference_usage?.supplied_to.length && <p>跨项目偏好已供模型参考 · {report.preference_usage.supplied_to.join("、")}</p>}
+        {report.preference_usage && !report.preference_usage.applied && !report.preference_usage.supplied_to.length &&
+          <p>已读取跨项目偏好，本次使用本地复核流程。</p>}
+      </section>}
     {!!report.pending_questions?.length && <section aria-label="待验证问题">
       <h3>待验证问题</h3>
-      <ul className="findings">{report.pending_questions.map(item => <li className="research-proposal" key={item.evidence_ids.join()}>
+      <ul className="findings">{report.pending_questions.map((item, i) => <li className="research-proposal" key={item.evidence_ids.join()}>
         <p>{item.question}</p>
         {item.first_check && <dl>
           <div><dt>优先检查</dt><dd>{item.first_check}</dd></div>
-          <div><dt>下一轮怎么跑</dt><dd>{item.variable} {item.controls}</dd></div>
+          <div><dt>{report.status === "local_review" ? "本轮怎么查" : "下一轮怎么跑"}</dt><dd>{item.variable} {item.controls}</dd></div>
           <div><dt>怎么判断结果</dt><dd>{item.measure}</dd></div>
         </dl>}
         <div className="inline">
@@ -38,6 +66,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
             {item.sample_category === "new" ? "打开该类新增错分" : "打开该类已纠正样本"}
           </button>}
           {item.evidence_ids.map(evidence)}
+          {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "question", index: i })}>反馈这条问题</button>}
         </div>
       </li>)}</ul>
     </section>}
@@ -50,7 +79,9 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
         <div><dt>对照和做法</dt><dd>{suggestion.control} {suggestion.procedure}</dd></div>
         <div><dt>评价指标</dt><dd>{suggestion.target_metric} · 同时核对 {suggestion.guard_metric}</dd></div>
       </dl>
-      <div className="inline">{suggestion.evidence_ids.map(evidence)}</div>
+      <div className="inline">{suggestion.evidence_ids.map(evidence)}
+        {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: i })}>反馈这条建议</button>}
+      </div>
       <blockquote>{suggestion.quote}</blockquote>
       {suggestion.paper_support_checked && <p className="muted">已复核原文能否支撑这条研究线索。对本项目的影响需要按对照实验验证。</p>}
       <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
@@ -58,6 +89,8 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       </a>
       <SaveToWiki review={base + "/reviews/" + reviewId} index={i} />
     </article>)}
+    {canRevisit && <ReportFeedback path={base + "/reviews/" + reviewId} panel={feedbackPanel} target={target}
+      clearTarget={() => setTarget(null)} />}
     {report.excerpts.length > 0 && <details>
       <summary>调查读取的论文片段</summary>
       <ul className="research-papers">{report.excerpts.map(excerpt => <li key={excerpt.id}>

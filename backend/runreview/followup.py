@@ -17,16 +17,17 @@ def measured_sentence(check: Check) -> str:
     return f"{metric} {values}"
 
 
-def priority_slices(comparison: ComparisonResult) -> list[Check]:
+def priority_slices(comparison: ComparisonResult, focus: Sequence[str] = ()) -> list[Check]:
     slices = {check.slice_key: check for check in reversed(comparison.checks)
               if check.slice_key and check.improvement and check.reason is None}
     return sorted(slices.values(), key=lambda check: (
-        check.improvement > 0, check.support_status == "low_support", check.status != "triggered",
+        check.evidence_id not in focus, check.improvement > 0, check.support_status == "low_support", check.status != "triggered",
         -abs((check.candidate_count or 0) - (check.baseline_count or 0)), -abs(check.improvement),
     ))[:2]
 
 
-def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = ()) -> list[dict]:
+def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = (), *,
+                      saved_outputs_only: bool = False, focus: Sequence[str] = ()) -> list[dict]:
     if comparison.status != "comparable":
         return []
     primary = next((check for check in comparison.checks if check.metric == comparison.primary_metric
@@ -38,13 +39,16 @@ def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = ()) 
     examples = local.get("local-errors", {}).get("class_breakdown", {})
     labels = {check.slice_key: check.slice_label for check in comparison.checks if check.slice_label}
     controls = "固定数据版本、划分和指标口径，在验证集上做对照。确定方案后用冻结的测试集做最终确认。"
-    if changes:
+    if saved_outputs_only:
+        variable = "用两次实验已保存的预测和评估记录完成本轮核对，无需重新训练。"
+        controls = "沿用同一测试样本、真实标签和指标口径。"
+    elif changes:
         key = next(iter(changes))
         variable = f"以同一实现跑两组，仅切换 {key} 的基线值和候选值，其他参数保持一致。"
     else:
         variable = "先按已有配置在相同的预定种子组复跑，记录实际变更。拿到单因素对照后再判断原因。"
     questions = []
-    for check in priority_slices(comparison) or [primary]:
+    for check in priority_slices(comparison, focus) or [primary]:
         refs = list(dict.fromkeys([check.evidence_id, primary.evidence_id]))
         if changes:
             refs.append("local-config")
@@ -75,6 +79,10 @@ def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = ()) 
             first_check = "逐条核对缺乏检索上下文支持的陈述，同时保留单独的事实判读。"
         elif comparison.primary_metric == "hallucination_rate":
             first_check = "复核被判为无依据或矛盾的陈述，另行记录待判读陈述。"
+        if saved_outputs_only and not check.slice_key:
+            if comparison.primary_metric not in {"faithfulness", "hallucination_rate"}:
+                first_check = "从现有指标证据核对两次运行的数值和测量来源。"
+            goal = f"核对已记录的 {comparison.primary_metric}、测量口径和两次实验的差值。"
         questions.append({
             "question": note + support_note, "first_check": first_check, "variable": variable,
             "controls": controls, "measure": goal, "sample_label": sample_label, "sample_category": category,

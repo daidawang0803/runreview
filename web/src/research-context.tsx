@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, json } from "./api";
 
 type Revision = { version: string; text: string; history: { version: string; modified_at: number }[] };
-type Preference = { id: string; text: string };
+type Preference = { id: string; text: string; prefer_saved_outputs?: boolean };
 type Memory = { enabled: boolean; items: Preference[] };
 type WikiPage = { id: string; title: string; status: Status; body: string; review_id: string;
   paper: string; paper_title: string; page: number; paper_hash: string };
@@ -17,12 +17,13 @@ export function ResearchContext({ base }: { base: string }) {
   const [pages, setPages] = useState<WikiPage[]>([]);
   const [content, setContent] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [useSaved, setUseSaved] = useState(false);
   const [info, setInfo] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function open(next: typeof section) {
-    setSection(next); setInfo(""); setError(""); setEditing(null); setContent(""); setRevision(null); setBusy(true);
+    setSection(next); setInfo(""); setError(""); setEditing(null); setContent(""); setUseSaved(false); setRevision(null); setBusy(true);
     try {
       if (next === "profile" || next === "notes") {
         const result = await api<Revision>(base + "/context/" + next);
@@ -39,8 +40,8 @@ export function ResearchContext({ base }: { base: string }) {
       if (section === "preferences") {
         const uri = "/research/preferences" + (id ? "/" + id : "");
         const result = await api<{ items: Preference[] }>(uri,
-          remove ? { method: "DELETE" } : json(id ? "PUT" : "POST", { text: content }));
-        setMemo({ enabled: true, items: result.items }); setEditing(null); setContent("");
+          remove ? { method: "DELETE" } : json(id ? "PUT" : "POST", { text: content, prefer_saved_outputs: useSaved }));
+        setMemo({ enabled: true, items: result.items }); setEditing(null); setContent(""); setUseSaved(false);
       } else if (revision && section) {
         setRevision(await api<Revision>(base + "/context/" + section, json("PUT", { expected: revision.version, text: content })));
       }
@@ -72,14 +73,16 @@ export function ResearchContext({ base }: { base: string }) {
       <p>偏好随当前浏览器档案跨项目使用。保存时，工作台会将填入的文字送至已配置的向量服务。</p>
       {!memo.enabled ? <p className="muted">向量服务尚未配置。</p> : <>
         <ul className="research-runs">{memo.items.map(item => <li key={item.id}>
-          <span>{item.text}</span><div className="inline"><button disabled={busy} onClick={() => { setEditing(item.id); setContent(item.text); }}>编辑</button>
+          <span>{item.text}{item.prefer_saved_outputs && <small> · 先复核已有结果</small>}</span><div className="inline">
+            <button disabled={busy} onClick={() => { setEditing(item.id); setContent(item.text); setUseSaved(!!item.prefer_saved_outputs); }}>编辑</button>
             <button disabled={busy} onClick={() => void save(true, item.id)}>删除</button></div>
         </li>)}</ul>
         <label>{editing ? "编辑已确认的偏好" : "希望在不同项目中沿用的偏好"}
           <textarea value={content} rows={2} maxLength={500} onChange={event => setContent(event.target.value)} />
         </label>
+        <label className="inline"><input type="checkbox" checked={useSaved} onChange={event => setUseSaved(event.target.checked)} />优先用已有结果检查</label>
         <div className="inline"><button disabled={busy || content.trim().length < 3} onClick={() => void save()}>确认保存偏好</button>
-          {editing && <button onClick={() => { setEditing(null); setContent(""); }}>取消编辑</button>}</div>
+          {editing && <button onClick={() => { setEditing(null); setContent(""); setUseSaved(false); }}>取消编辑</button>}</div>
       </>}
     </div>}
     {section === "wiki" && <div className="research-editor">

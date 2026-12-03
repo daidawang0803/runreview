@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const parent = process.env.RUNREVIEW_E2E_WORKSPACE_PARENT;
 
-test("public traffic demo traces a regression and exports the review without a model key", async ({ page }) => {
+test("public traffic demo traces a regression and lets a reader review it again without a model key", async ({ page, browser }) => {
   test.skip(!parent, "requires a mounted test workspace");
   test.setTimeout(65_000);
   const name = "e2e-traffic-" + Date.now().toString(36);
@@ -44,4 +44,33 @@ test("public traffic demo traces a regression and exports the review without a m
   expect(markdown).toContain("## 下一步验证");
   expect(markdown).toContain("538/565");
   expect(markdown).toContain("cnn-lstm-unweighted/predictions.jsonl");
+
+  const sourceUrl = page.url();
+  const project = await page.getByLabel("当前项目").inputValue();
+  const sourceId = sourceUrl.split("/").pop();
+  const feedbackPath = `/api/v1/projects/${project}/reviews/${sourceId}/feedback`;
+  const memoryBefore = await (await page.request.get("/api/v1/research/preferences")).json();
+  const note = "验收用的一次性备注：这周算力有限，先检查已有预测。";
+  await diagnosis.getByRole("button", {name: "反馈这条问题"}).first().click();
+  await expect(diagnosis.getByText("反馈对象 · 第 1 条待验证问题")).toBeVisible();
+  await diagnosis.getByLabel("本次复查要求").fill(note);
+  await diagnosis.getByRole("button", {name: "按反馈复查", exact: true}).click();
+  await expect(page).not.toHaveURL(sourceUrl);
+  await expect(diagnosis.getByText("影响了「下一步验证」：先核对已有结果。")).toBeVisible();
+  await expect(diagnosis.getByText(/用两次实验已保存的预测和评估记录完成本轮核对/).first()).toBeVisible();
+  await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
+  const feedbackId = page.url().split("/").pop();
+  const replay = await page.request.post(feedbackPath, { data: { text: note, target: {kind: "question", index: 0}, prefer_saved_outputs: true } });
+  expect(replay.status()).toBe(200);
+  expect((await replay.json()).review_id).toBe(feedbackId);
+  expect((await (await page.request.get("/api/v1/research/preferences")).json()).items).toEqual(memoryBefore.items);
+  const foreign = await browser.newContext({baseURL: new URL(page.url()).origin});
+  try {
+    const hidden = await foreign.request.get(`/api/v1/projects/${project}/reviews/${feedbackId}`);
+    expect((await hidden.json()).report.research_diagnosis.feedback).toBeUndefined();
+    expect(await (await page.request.get((await link.getAttribute("href"))!)).text()).not.toContain(note);
+  } finally { await foreign.close(); }
+  await diagnosis.getByRole("link", {name: "查看来源报告"}).click();
+  await expect(page).toHaveURL(sourceUrl);
+  await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
 });

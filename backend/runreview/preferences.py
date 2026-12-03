@@ -59,38 +59,52 @@ class Preferences:
 
     @staticmethod
     def _items(result: dict, owner: UUID):
-        return [{"id": item["id"], "text": item["memory"]} for item in result["results"]
+        return [{"id": item["id"], "text": item["memory"],
+                 "prefer_saved_outputs": (item.get("metadata") or {}).get("prefer_saved_outputs") is True}
+                for item in result["results"]
                 if item.get("user_id") == str(owner) and item.get("memory")]
 
     def list(self, owner: UUID):
         return self._items(self.backend().get_all(filters={"user_id": str(owner)}, top_k=40), owner)
 
-    def shortlist(self, owner: UUID, task: str):
+    def shortlist(self, owner: UUID, task: str, *, semantic: bool = True):
         saved = self.list(owner)
         if len(saved) <= 5:
             return saved
-        generic = ("文献借鉴、快速迭代、研究空白、发表目标、实验成本、指标保护、验证习惯。"
-                   + {"classification": "分类与错分分析", "qa": "问答与证据检索"}.get(task, "研究工作流"))
-        try:
-            hits = self._items(self.backend().search(generic, filters={"user_id": str(owner)}, top_k=5), owner)
-        except APIError:
-            hits = []
-        selected = {item["id"] for item in hits}
-        return (hits + [item for item in saved if item["id"] not in selected])[:5]
+        pinned = next((item for item in saved if item["prefer_saved_outputs"]), None)
+        hits = []
+        if semantic:
+            generic = ("文献借鉴、快速迭代、研究空白、发表目标、实验成本、指标保护、验证习惯。"
+                       + {"classification": "分类与错分分析", "qa": "问答与证据检索"}.get(task, "研究工作流"))
+            try:
+                hits = self._items(self.backend().search(generic, filters={"user_id": str(owner)}, top_k=5), owner)
+            except APIError:
+                pass
+        ordered = ([pinned] if pinned else []) + hits + saved
+        return list({item["id"]: item for item in ordered}.values())[:5]
 
-    def add(self, owner: UUID, text: str):
-        if len(self.list(owner)) >= 40:
+    def add(self, owner: UUID, text: str, prefer_saved_outputs: bool = False):
+        saved = self.list(owner)
+        present = next((item for item in saved if item["text"] == text), None)
+        if present:
+            if present["prefer_saved_outputs"] == prefer_saved_outputs:
+                return saved
+            return self.change(owner, UUID(present["id"]), text, prefer_saved_outputs)
+        if len(saved) >= 40:
             raise Problem(409, "MEMORY_LIMIT", "已保存 40 条偏好，请先整理旧偏好")
-        self.backend().add(text, user_id=str(owner), metadata={"confirmed": True}, infer=False)
+        self.backend().add(text, user_id=str(owner), metadata={"confirmed": True, "prefer_saved_outputs": prefer_saved_outputs},
+                           infer=False)
         return self.list(owner)
 
-    def change(self, owner: UUID, memory_id: UUID, value: str | None):
+    def change(self, owner: UUID, memory_id: UUID, value: str | None, prefer_saved_outputs: bool | None = None):
         backend = self.backend()
         current = backend.get(str(memory_id))
         if not current or current.get("user_id") != str(owner):
             raise Problem(404, "PREFERENCE_NOT_FOUND", "找不到这条偏好")
         if value is None:
             backend.delete(str(memory_id))
-        else:
+        elif prefer_saved_outputs is None:
             backend.update(str(memory_id), text=value)
+        else:
+            backend.update(str(memory_id), text=value, metadata={"confirmed": True, "prefer_saved_outputs": prefer_saved_outputs})
         return self.list(owner)
