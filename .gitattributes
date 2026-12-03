@@ -1,0 +1,4 @@
+# Prediction bytes are verified against the hash saved with each demo run.
+examples/**/predictions.jsonl -text
+examples/**/run.json text eol=lf
+evals/evidence/*.json text eol=lf

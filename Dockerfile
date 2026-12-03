@@ -21,4 +21,5 @@ COPY config config
 COPY scripts scripts
 COPY tests tests
 COPY evals evals
+COPY examples examples
 CMD ["uvicorn", "runreview.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

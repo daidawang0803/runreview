@@ -1,0 +1,8 @@
+name = "示例 · 加密流量分类"
+project_id = "public-traffic-class-weight"
+task = "classification"
+question = "CNN-LSTM 使用类别加权后，哪些应用类别召回改善，哪些退步？Macro-F1 如何变化？"
+primary_metric = "macro_f1"
+instructions = "使用已有的 ISCXVPN2016 受控实验。两次运行使用同一测试集，配置记录中的 class_weight 从 uniform 变为 balanced。源数据缺少采集会话标识，结论限定在该测试集。"
+constraints = ["固定测试划分和指标定义", "验证集上一次只改一个因素", "将机制解释保留为待验证假设"]
+allow_external_model = false

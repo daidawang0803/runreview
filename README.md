@@ -2,6 +2,23 @@
 
 RunReview 是一个本地科研工作台。连接现有项目目录后，它会发现新实验，复算指标、核对论文基线的口径，并把可验证的下一步实验链接到本项目证据和论文页码。后台 Worker 负责执行和恢复，研究者可以在网页里复查每一条建议。
 
+## 用公开案例亲手跑一次
+
+下面的示例使用已经跑完的加密流量实验，无需重新训练或配置 API Key。
+
+```text
+python scripts/prepare_public_demo.py
+docker compose up --build --wait --wait-timeout 120
+```
+
+1. 打开 [科研工作台](http://127.0.0.1:8787/#workspace)，点「连接项目目录」，选择 `public-traffic-class-weight`。
+2. 保存 `cnn-lstm-unweighted` 为项目基线，选择 `cnn-lstm-balanced` 为本次候选，点「生成 Agent 复盘」。
+3. 在「逐样本错分复核」点 VOIP，查看新增错分。继续到「下一步验证」，打开样本证据和复跑计划。
+
+这组实验的 Macro-F1 从 35.80% 降至 34.19%，同时 MAIL 召回从 0/49 增至 15/49。可查看[历史真实模型调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
+
+![真实示例中的错分流向与单变量复跑计划](examples/public-traffic-class-weight/report-preview.png)
+
 ## 本地启动
 
 在项目目录执行，首次启动会下载依赖和镜像。

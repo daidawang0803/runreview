@@ -1,0 +1,192 @@
+{
+  "architecture": {
+    "edges": [
+      {
+        "source": "input",
+        "target": "scale"
+      },
+      {
+        "source": "scale",
+        "target": "cnn"
+      },
+      {
+        "source": "cnn",
+        "target": "lstm"
+      },
+      {
+        "source": "lstm",
+        "target": "head"
+      },
+      {
+        "source": "head",
+        "target": "output"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "input",
+        "kind": "input",
+        "label": "ISCX 流统计特征",
+        "parameter_keys": []
+      },
+      {
+        "id": "scale",
+        "kind": "preprocessing",
+        "label": "训练集标准化",
+        "parameter_keys": []
+      },
+      {
+        "id": "cnn",
+        "kind": "model",
+        "label": "1D-CNN",
+        "parameter_keys": []
+      },
+      {
+        "id": "lstm",
+        "kind": "model",
+        "label": "LSTM",
+        "parameter_keys": []
+      },
+      {
+        "id": "head",
+        "kind": "model",
+        "label": "分类头",
+        "parameter_keys": [
+          "class_weight",
+          "loss"
+        ]
+      },
+      {
+        "id": "output",
+        "kind": "output",
+        "label": "类别预测",
+        "parameter_keys": []
+      }
+    ]
+  },
+  "artifacts": {
+    "predictions": {
+      "name": "predictions.jsonl",
+      "sha256": "d71df07522d5a30478b1ab7f2574027063a5c67fdd609c574a255bf4c4349dac"
+    }
+  },
+  "code_version": "traffic-acceptance-v1",
+  "dataset_snapshot_id": "iscx2016-8b12e8c0cd49f56af28cdaa7",
+  "eval_protocol_version": "iscx-feature-group-v1",
+  "metric_definition_versions": null,
+  "metric_registry_version": "metrics-v1",
+  "metrics": {
+    "accuracy": "0.4767381076842655514898065865",
+    "macro_f1": "0.3579895308287686462957486869",
+    "precision": "0.4190834648730974220765884099",
+    "recall": "0.3654450873412424903376480809",
+    "weighted_f1": "0.4478700238334281905063781665"
+  },
+  "model": "cnn-lstm",
+  "params": {
+    "batch_size": 256,
+    "class_weight": "uniform",
+    "epochs": 7,
+    "learning_rate": 0.001,
+    "loss": "cross-entropy"
+  },
+  "project_id": "public-traffic-class-weight",
+  "reproduces": null,
+  "run_id": "cnn-lstm-unweighted",
+  "schema_version": 1,
+  "slice_metrics": {
+    "label_0": {
+      "recall": "0.634",
+      "support": 500,
+      "true_positive": 317
+    },
+    "label_1": {
+      "recall": "0.2247191011235955056179775281",
+      "support": 178,
+      "true_positive": 40
+    },
+    "label_10": {
+      "recall": "0.4591836734693877551020408163",
+      "support": 98,
+      "true_positive": 45
+    },
+    "label_11": {
+      "recall": "0",
+      "support": 263,
+      "true_positive": 0
+    },
+    "label_12": {
+      "recall": "0.4105263157894736842105263158",
+      "support": 95,
+      "true_positive": 39
+    },
+    "label_13": {
+      "recall": "0.5528634361233480176211453744",
+      "support": 454,
+      "true_positive": 251
+    },
+    "label_2": {
+      "recall": "0.1231527093596059113300492611",
+      "support": 203,
+      "true_positive": 25
+    },
+    "label_3": {
+      "recall": "0",
+      "support": 49,
+      "true_positive": 0
+    },
+    "label_4": {
+      "recall": "0.705",
+      "support": 200,
+      "true_positive": 141
+    },
+    "label_5": {
+      "recall": "0.04166666666666666666666666667",
+      "support": 96,
+      "true_positive": 4
+    },
+    "label_6": {
+      "recall": "0.9522123893805309734513274336",
+      "support": 565,
+      "true_positive": 538
+    },
+    "label_7": {
+      "recall": "0.554",
+      "support": 500,
+      "true_positive": 277
+    },
+    "label_8": {
+      "recall": "0.2050209205020920502092050209",
+      "support": 239,
+      "true_positive": 49
+    },
+    "label_9": {
+      "recall": "0.2538860103626943005181347150",
+      "support": 386,
+      "true_positive": 98
+    }
+  },
+  "split_fingerprint": {
+    "algo": "sha256-json-v1",
+    "digest": "41d87d5fa20d2d5a530e0dbafa073c23ce4e27ff0441c8b69469770961aefd51"
+  },
+  "task": "classification",
+  "test_n": 3826,
+  "train_seed": 42,
+  "label_names": {
+    "label_0": "BROWSING",
+    "label_1": "CHAT",
+    "label_2": "FT",
+    "label_3": "MAIL",
+    "label_4": "P2P",
+    "label_5": "STREAMING",
+    "label_6": "VOIP",
+    "label_7": "VPN-BROWSING",
+    "label_8": "VPN-CHAT",
+    "label_9": "VPN-FT",
+    "label_10": "VPN-MAIL",
+    "label_11": "VPN-P2P",
+    "label_12": "VPN-STREAMING",
+    "label_13": "VPN-VOIP"
+  }
+}
