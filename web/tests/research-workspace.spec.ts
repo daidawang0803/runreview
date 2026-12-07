@@ -34,7 +34,7 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
 
   await publish("forest-leaf5");
   await expect(runs.getByText("forest-leaf5", { exact: true })).toBeVisible({ timeout: 15_000 });
-  const start = page.getByRole("button", { name: "生成 Agent 复盘" });
+  const start = page.getByRole("button", { name: "生成实验复盘" });
   await expect(start).toBeDisabled();
   await expect(page.getByLabel("项目基线")).toHaveValue("");
   await page.getByLabel("项目基线").selectOption({ label: "forest-leaf5" });
@@ -61,8 +61,8 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
   await expect(start).toBeDisabled();
   await page.getByLabel("本次候选").selectOption({ label: "forest-full" });
   await start.click();
-  await expect(page.getByText("报告已生成", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/主指标 macro_f1/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "复盘摘要" }).getByRole("heading", {name: /Macro-F1/}))
+    .toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "待验证问题" })).toBeVisible();
   const changed = page.getByRole("region", { name: "类别召回变化" });
   await changed.getByRole("button", { name: /^类别 1 / }).click();

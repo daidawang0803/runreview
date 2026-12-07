@@ -97,3 +97,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
+
+export const reviewHref = (projectBase: string, reviewId: string) =>
+  `#${projectBase}/reviews/${encodeURIComponent(reviewId)}`;
+
+export const exampleReportHref = "https://github.com/daidawang0803/runreview/blob/main/examples/public-traffic-class-weight/example-report.md";

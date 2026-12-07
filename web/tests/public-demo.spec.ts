@@ -18,13 +18,24 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await page.getByRole("button", { name: `连接 ${name}`, exact: true }).click();
   await expect(page.getByText(/CNN-LSTM 使用类别加权后/)).toBeVisible();
   const baseline = page.getByLabel("项目基线");
+  await expect(baseline.locator("option").filter({ hasText: "cnn-lstm-unweighted" })).toHaveCount(1, { timeout: 15_000 });
   await expect(baseline).toHaveValue("");
   await baseline.selectOption({ label: "cnn-lstm-unweighted" });
   await page.getByRole("button", { name: "保存为项目基线" }).click();
   await page.getByLabel("本次候选").selectOption({ label: "cnn-lstm-balanced" });
-  await page.getByRole("button", { name: "生成 Agent 复盘" }).click();
+  await page.getByRole("button", { name: "生成实验复盘" }).click();
 
+  const brief = page.getByRole("region", { name: "复盘摘要" });
+  await expect(brief.getByRole("heading", { name: "Macro-F1 从 35.80% 降至 34.19%" })).toBeVisible({timeout: 20_000});
+  await expect(brief).toContainText("P2P 141/200 → 67/200");
+  await expect(brief).toContainText("MAIL 0/49 → 15/49");
+  await expect(brief).toContainText(/模型调用\s*0/);
+  await expect(page.locator("details.report-details").first()).not.toHaveAttribute("open");
+  await brief.getByRole("button", { name: "查看 P2P 错分" }).click();
+  await expect(page.getByRole("combobox", { name: "真实类别" }).locator("option:checked")).toHaveText("P2P");
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
+  await brief.getByRole("button", { name: "查看下一步验证" }).click();
+  await expect(diagnosis).toBeFocused();
   await expect(diagnosis.getByRole("heading", { name: "待验证问题" })).toBeVisible({timeout: 20_000});
   await expect(diagnosis.getByText(/class_weight/).first()).toBeVisible();
   await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
@@ -57,6 +68,7 @@ test("public traffic demo traces a regression and lets a reader review it again 
   const sourceUrl = page.url();
   const project = await page.getByLabel("当前项目").inputValue();
   const sourceId = sourceUrl.split("/").pop();
+  expect(sourceUrl).toContain(`#/projects/${project}/reviews/${sourceId}`);
   const feedbackPath = `/api/v1/projects/${project}/reviews/${sourceId}/feedback`;
   const memoryBefore = await (await page.request.get("/api/v1/research/preferences")).json();
   const note = "验收用的一次性备注：这周算力有限，先检查已有预测。";
@@ -78,8 +90,24 @@ test("public traffic demo traces a regression and lets a reader review it again 
     const hidden = await foreign.request.get(`/api/v1/projects/${project}/reviews/${feedbackId}`);
     expect((await hidden.json()).report.research_diagnosis.feedback).toBeUndefined();
     expect(await (await page.request.get((await link.getAttribute("href"))!)).text()).not.toContain(note);
+    const newcomer = await foreign.newPage();
+    await newcomer.goto(sourceUrl);
+    await expect(newcomer.getByRole("region", {name: "复盘摘要"})).toContainText("35.80%");
+    await expect(newcomer.getByLabel("当前项目")).toHaveValue(project);
+    await newcomer.evaluate(() => localStorage.removeItem("runreview-project"));
+    await newcomer.goto(`/#review/${sourceId}`);
+    await expect(newcomer).toHaveURL(sourceUrl);
+    await expect(newcomer.getByRole("region", {name: "复盘摘要"})).toContainText("34.19%");
   } finally { await foreign.close(); }
   await diagnosis.getByRole("link", {name: "查看来源报告"}).click();
   await expect(page).toHaveURL(sourceUrl);
   await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
+});
+
+test("empty review history gives a reader an example and opens the project picker", async ({ page }) => {
+  await page.route("**/api/v1/projects/*/reviews", route => route.fulfill({json: []}));
+  await page.goto("/#history");
+  await expect(page.getByRole("link", {name: "打开示例报告"})).toHaveAttribute("href", /example-report\.md$/);
+  await page.getByRole("link", {name: "连接我的项目"}).click();
+  await expect(page.getByRole("region", {name: "选择项目目录"})).toBeVisible();
 });

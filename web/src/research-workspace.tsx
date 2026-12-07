@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, json, type Run } from "./api";
+import { api, exampleReportHref, json, reviewHref, type Run } from "./api";
 import { ResearchContext } from "./research-context";
 
 type Folder = { directory: string; name: string };
@@ -16,7 +16,7 @@ export type Workspace = {
 type Workspaces = { enabled: boolean; workspaces: Workspace[]; metrics: Metric[] };
 const explain = (error: unknown) => error instanceof Error ? error.message : "操作暂时未完成";
 
-export function ResearchWorkspace({ current, onConnect }: { current: string; onConnect: (id: string) => void }) {
+export function ResearchWorkspace({ current, onConnect, openPicker }: { current: string; onConnect: (id: string) => void; openPicker: boolean }) {
   const [data, setData] = useState<Workspaces | null>(null);
   const [browse, setBrowse] = useState<Folders | null>(null);
   const [error, setError] = useState("");
@@ -39,13 +39,16 @@ export function ResearchWorkspace({ current, onConnect }: { current: string; onC
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [load]);
 
-  async function folders(directory = ".") {
+  const folders = useCallback(async (directory = ".") => {
     setError("");
     setBusy(true);
     try { setBrowse(await api<Folders>("/research/folders?directory=" + encodeURIComponent(directory))); }
     catch (failure) { setError(explain(failure)); }
     finally { setBusy(false); }
-  }
+  }, []);
+
+  const canBrowse = data?.enabled === true;
+  useEffect(() => { if (openPicker && canBrowse) void folders(); }, [openPicker, canBrowse, folders]);
 
   async function link(directory: string) {
     setError("");
@@ -62,7 +65,10 @@ export function ResearchWorkspace({ current, onConnect }: { current: string; onC
   return <>
     <div className="research-heading"><div><h1>{chosen?.profile.name || "科研工作台"}</h1>
       <p className="muted">{chosen ? "工作区目录 " + chosen.directory : "连接项目目录，自动读取研究资料和实验结果。"}</p></div>
-      <button className={chosen ? "" : "primary"} onClick={() => void folders()} disabled={busy || !data?.enabled}>连接项目目录</button>
+      <div className="inline">
+        {!chosen && <a className="button" href={exampleReportHref} target="_blank" rel="noreferrer">打开示例报告</a>}
+        <button className={chosen ? "" : "primary"} onClick={() => void folders()} disabled={busy || !canBrowse}>连接项目目录</button>
+      </div>
     </div>
     {error && <p className="notice error" role="alert">{error}</p>}
     {data && !data.enabled && <p className="notice">本机目录尚未配置。请在启动配置中指定可以读取的项目父目录。</p>}
@@ -152,7 +158,7 @@ function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspa
       const result = await api<{ review_id: string }>(base + "/reviews", json("POST", {
         baseline_id: old, candidate_id: candidate, mode: diagnose ? "research" : "rules", use_project_baseline: true,
       }));
-      window.location.hash = "review/" + result.review_id;
+      window.location.hash = reviewHref(base, result.review_id);
     } catch (failure) { setError(explain(failure)); await refresh(); }
     finally { setBusy(false); }
   }
@@ -189,7 +195,7 @@ function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspa
         </select></label>
       </div>}
       <div className="inline">
-        <button className="primary" disabled={busy || !canReview} onClick={() => void submit(true)}>生成 Agent 复盘</button>
+        <button className="primary" disabled={busy || !canReview} onClick={() => void submit(true)}>生成实验复盘</button>
         <button disabled={busy || !canReview} onClick={() => void submit(false)}>仅对比指标</button>
       </div>
       {choice !== old && <small>保存选中的基线后可以发起复盘。</small>}

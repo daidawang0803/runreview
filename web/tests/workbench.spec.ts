@@ -33,7 +33,7 @@ async function review(page: Page, baseline: string, candidate: string, rulesOnly
   await page.getByLabel("候选实验").selectOption({ label: candidate });
   if (rulesOnly) await page.getByLabel("调查方式").selectOption("rules");
   await page.getByRole("button", { name: "生成复盘" }).click();
-  await expect(page.getByText("报告已生成", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "导出 Markdown" })).toBeVisible({ timeout: 15_000 });
 }
 
 test("import runs, investigate or fall back, inspect evidence, and approve", async ({ page }) => {
@@ -43,12 +43,13 @@ test("import runs, investigate or fall back, inspect evidence, and approve", asy
   await review(page, "forest-leaf5", "forest-full");
   const headline = page.getByRole("region", { name: "复盘摘要" });
   if (process.env.RUNREVIEW_EXPECT_FALLBACK === "1") {
-    await expect(headline.getByText("已降级为规则报告")).toBeVisible();
-    await expect(headline.getByText(/model_timeout/)).toBeVisible();
+    await expect(headline.getByText(/降级原因.*model_timeout/)).toBeVisible();
   } else {
-    await expect(headline.getByText("含 Agent 调查")).toBeVisible();
-    await expect(page.getByRole("region", { name: "发现与下一步" }).getByText(/min_samples_leaf 从 5 变为 1/)).toBeVisible();
+    await expect(headline.getByText(/模型调用\s*[1-9]/)).toBeVisible();
+    await page.getByText("规则检查与调查记录", {exact: true}).click();
+    await expect(page.getByText(/min_samples_leaf 从 5 变为 1/).filter({visible: true}).first()).toBeVisible();
   }
+  await page.getByText("指标与证据", {exact: true}).click();
   await page.getByRole("button", { name: "召回率 label_1" }).click();
   const dialog = page.getByRole("dialog", { name: "查看证据" });
   await expect(dialog).toContainText("/slice_metrics/label_1");
@@ -68,7 +69,8 @@ test("different test membership publishes a scope conflict with zero model calls
   await review(page, "forest-full", "forest-other-split");
   await expect(page.getByText("不可直接比较", { exact: true })).toBeVisible();
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
-  await page.getByRole("button", { name: "查看证据 1" }).click();
+  await page.getByText("规则检查与调查记录", {exact: true}).click();
+  await page.getByRole("button", { name: "查看证据 1", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toContainText("/split_fingerprint");
 });
 

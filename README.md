@@ -2,6 +2,10 @@
 
 RunReview 是一个本地科研工作台。连接现有项目目录后，它会发现新实验，复算指标、核对论文基线的口径，并把可验证的下一步实验链接到本项目证据和论文页码。后台 Worker 负责执行和恢复，研究者可以在网页里复查每一条建议。
 
+**[打开示例报告](examples/public-traffic-class-weight/example-report.md)**　直接查看 Macro-F1 下滑、逐样本错分证据和后续单变量复跑结果。
+
+![加密流量复盘首屏的指标变化、错分和验证入口](examples/public-traffic-class-weight/report-preview.png)
+
 ## 用公开案例亲手跑一次
 
 下面的示例使用已经跑完的加密流量实验，无需重新训练或配置 API Key。
@@ -12,12 +16,10 @@ docker compose up --build --wait --wait-timeout 120
 ```
 
 1. 打开 [科研工作台](http://127.0.0.1:8787/#workspace)，点「连接项目目录」，选择 `public-traffic-class-weight`。
-2. 保存 `cnn-lstm-unweighted` 为项目基线，选择 `cnn-lstm-balanced` 为本次候选，点「生成 Agent 复盘」。
+2. 保存 `cnn-lstm-unweighted` 为项目基线，选择 `cnn-lstm-balanced` 为本次候选，点「生成实验复盘」。
 3. 在「逐样本错分复核」点 VOIP，查看新增错分。继续到「下一步验证」，打开样本证据和复跑计划。
 
 这组实验的 Macro-F1 从 35.80% 降至 34.19%，同时 MAIL 召回从 0/49 增至 15/49。可查看[历史真实模型调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
-
-![真实示例中的错分流向与单变量复跑计划](examples/public-traffic-class-weight/report-preview.png)
 
 ## 本地启动
 
@@ -46,7 +48,7 @@ docker compose up --build --wait --wait-timeout 120
 
 首连补齐缺失的三个主目录，已有文件保留。上传一次 PDF 到 `papers/` 就能在项目里看到它。实验只要写入一个独立子目录，支持 `run.json`、`result.json`、`result.csv`，以及从完成的 MLflow run 导出。把结果清单放在预测文件之后写入，工作台会自动同步。`result.csv` 使用一行结果，指标列用 `metric_` 前缀；缺少划分、数据快照或评估协议时，报告列出待核实项。完整目录契约和复现命令见[科研工作台演示](docs/RESEARCH.md)。
 
-在首页「编辑研究设定」保存研究问题和主要指标。同步第一份可信的运行后，点「保存为项目基线」。以后每次复盘选择「本次候选」，新实验出现后基线仍保留。点「生成 Agent 复盘」调查错分、配置和论文，或点「仅对比指标」查看确定性结果。
+在首页「编辑研究设定」保存研究问题和主要指标。同步第一份可信的运行后，点「保存为项目基线」。以后每次复盘选择「本次候选」，新实验出现后基线仍保留。点「生成实验复盘」调查错分、配置和论文，或点「仅对比指标」查看指标对照。
 
 在已发布的科研报告中，可以针对某条建议或待验证问题「反馈并复查」。复查沿用原实验对与规则，并生成一份可回到来源的新报告。选「先用已有结果检查」会让程序用现有预测生成复核步骤。文字默认留在这次复查，只有点击「保存为跨项目偏好」才会交给 Mem0。报告会区分程序已应用的偏好和作为上下文交给模型的文字。
 
@@ -60,7 +62,7 @@ Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL
 
 在已有 Compose 栈中运行 `docker compose exec -T api python scripts/seed_demos.py`。它在本机训练公共 Digits、Wine 和 Diabetes 样例，并导入实验和排队生成规则报告。启动后从「当前项目」切换项目，再打开「复盘记录」。配置真实模型后，可以用 `--live-report` 给 Digits 样例生成真实调查报告。
 
-报告上方的结构图读取 `run.json` 中可选的 `architecture`（`nodes`、`edges`）。节点包含 `id`、`label`、`kind` 和可选的 `parameter_keys`，有向边包含 `source`、`target`。组件须先声明，参数差异需通过双侧证据校验，才能在图上标成待复核。导出未提供结构的实验也可以正常导入。指标总结可由模型编排经核验的要点，后端负责生成带证据出处的陈述。
+报告的「模型结构图」读取 `run.json` 中可选的 `architecture`（`nodes`、`edges`）。节点包含 `id`、`label`、`kind` 和可选的 `parameter_keys`，有向边包含 `source`、`target`。组件须先声明，参数差异需通过双侧证据校验，才能在图上标成待复核。导出未提供结构的实验也可以正常导入。指标总结可由模型编排经核验的要点，后端负责生成带证据出处的陈述。
 
 分类报告的「逐样本错分复核」读取两侧已保存的 `predictions.jsonl`，按样本 ID 和真实标签对齐。可以切换查看新增错分和已纠正样本，并查看哪些错误预测类别的数量净增加。公开 Digits 样例会显示核验过的数据集原图，其他数据仍可查看标签和预测。打开历史报告会从原有预测文件计算这部分，无需再次调用模型。
 

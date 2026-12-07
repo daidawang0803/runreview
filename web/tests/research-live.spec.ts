@@ -51,7 +51,7 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   await page.getByLabel("项目基线").selectOption({label: "forest-leaf5"});
   await page.getByRole("button", {name: "保存为项目基线"}).click();
   await page.getByLabel("本次候选").selectOption({label: "forest-full"});
-  await page.getByRole("button", { name: "生成 Agent 复盘" }).click();
+  await page.getByRole("button", { name: "生成实验复盘" }).click();
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
   await expect(diagnosis).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("参考差值 -1.08 pp", { exact: false })).toBeVisible();

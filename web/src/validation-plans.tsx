@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, json, type Check, type Run } from "./api";
+import { api, json, reviewHref, type Check, type Run } from "./api";
 
 export type PlanOrigin = {
   kind: "suggestion" | "question"; index: number; hypothesis: string; controls: string;
@@ -89,7 +89,7 @@ export function ValidationPlans({ path, base, pair, checks, origin, clearOrigin 
           !pair.some(item => item.id === run.id) && !plan.attempts.some(attempt => attempt.candidate_id === run.id))}
           done={update} />
       </details>
-      {plan.attempts.map(attempt => <AttemptResult key={attempt.candidate_id} attempt={attempt} refresh={update}
+      {plan.attempts.map(attempt => <AttemptResult key={attempt.candidate_id} attempt={attempt} refresh={update} base={base}
         path={path + "/" + plan.id + "/attempts/" + attempt.candidate_id + "/verdict"} />)}
     </article>)}
   </section>;
@@ -176,7 +176,7 @@ function AttachRun({ path, available, done }: { path: string; available: Run[]; 
   </form>;
 }
 
-function AttemptResult({ path, attempt, refresh }: { path: string; attempt: Attempt; refresh: () => void }) {
+function AttemptResult({ path, base, attempt, refresh }: { path: string; base: string; attempt: Attempt; refresh: () => void }) {
   const [verdict, setVerdict] = useState(attempt.verdict || "inconclusive");
   const [notes, setNotes] = useState(attempt.notes || "");
   const [busy, setBusy] = useState(false);
@@ -203,7 +203,7 @@ function AttemptResult({ path, attempt, refresh }: { path: string; attempt: Atte
     {attempt.changes.parameters.map(change => <p key={change.key}>参数 {change.key} · {show(change.before, change.before_present)} → {show(change.after, change.after_present)}</p>)}
     {!!attempt.changes.fixed_fields_changed.length && <p>其余变更 · {attempt.changes.fixed_fields_changed.join("、")}</p>}
     {attempt.comparison_status && !attempt.can_decide && <p className="muted">口径、指标或单变量条件尚未核实，当前只能记录证据不足。</p>}
-    {attempt.comparison_status && <a href={`#review/${attempt.review_id}`}>打开验证证据报告</a>}
+    {attempt.comparison_status && <a href={reviewHref(base, attempt.review_id)}>打开验证证据报告</a>}
     {attempt.verdict && <p role="status">已判读 · {outcomes[attempt.verdict]}。{attempt.notes}</p>}
     {attempt.comparison_status && <form className="research-editor" onSubmit={assess}>
       <label>判读<select value={verdict} onChange={event => setVerdict(event.target.value)}>

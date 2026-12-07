@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, json } from "./api";
+import { api, json, reviewHref } from "./api";
 
 type Revision = { version: string; text: string; history: { version: string; modified_at: number }[] };
 type Preference = { id: string; text: string; prefer_saved_outputs?: boolean };
@@ -99,7 +99,7 @@ export function ResearchContext({ base }: { base: string }) {
       {pages.map(page => <details key={page.id}>
         <summary>{page.title} · {statuses[page.status]}</summary>
         <pre className="research-wiki-body">{page.body}</pre>
-        <div className="inline"><a href={"#review/" + encodeURIComponent(page.review_id)}>查看实验报告</a>
+        <div className="inline"><a href={reviewHref(base, page.review_id)}>查看实验报告</a>
           <a href={"/api/v1" + base + "/paper?path=" + encodeURIComponent(page.paper) + "&sha256=" + page.paper_hash + "#page=" + page.page}
             target="_blank" rel="noreferrer">{page.paper_title} · 第 {page.page} 页</a></div>
       </details>)}

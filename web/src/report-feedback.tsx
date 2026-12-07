@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type RefObject } from "react";
-import { api, json, type FeedbackTarget } from "./api";
+import { api, json, reviewHref, type FeedbackTarget } from "./api";
 
-export function ReportFeedback({ path, target, clearTarget, panel }: {
-  path: string; target: FeedbackTarget | null; clearTarget: () => void; panel: RefObject<HTMLDetailsElement | null>;
+export function ReportFeedback({ path, base, target, clearTarget, panel }: {
+  path: string; base: string; target: FeedbackTarget | null; clearTarget: () => void; panel: RefObject<HTMLDetailsElement | null>;
 }) {
   const [text, setText] = useState("");
   const [useSaved, setUseSaved] = useState(true);
@@ -23,7 +23,7 @@ export function ReportFeedback({ path, target, clearTarget, panel }: {
     try {
       const result = await api<{ review_id: string }>(path + "/feedback",
         json("POST", { text, target, prefer_saved_outputs: useSaved }));
-      window.location.hash = "review/" + result.review_id;
+      window.location.hash = reviewHref(base, result.review_id);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "复查未提交，请重试。");
     } finally { setBusy(null); }

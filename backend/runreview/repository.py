@@ -223,6 +223,13 @@ class Repository:
             raise Problem(404, "REVIEW_NOT_FOUND", "找不到该项目下的复盘。")
         return found
 
+    def review_project(self, review_id: str) -> str:
+        with self.engine.connect() as conn:
+            project_id = conn.execute(select(reviews.c.project_id).where(reviews.c.id == review_id)).scalar_one_or_none()
+        if project_id is None:
+            raise Problem(404, "REVIEW_NOT_FOUND", "找不到这份复盘。")
+        return project_id
+
     def details(self, project_id: str, review_id: str, before_event: int | None = None):
         with self.engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
             row = self.require_review(conn, project_id, review_id)

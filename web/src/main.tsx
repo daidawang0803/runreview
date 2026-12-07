@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, json, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
+import { api, exampleReportHref, json, reviewHref, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
 import { EvaluationPage } from "./evaluation-page";
 import { ArchitectureSection, MetricSummary } from "./report-sections";
 import { SampleReviewSection, type SampleFocus } from "./sample-review";
@@ -27,16 +27,20 @@ const terminal = new Set(["finished", "failed"]);
 const human = (value: unknown) => value == null ? "—" : states[String(value)] || String(value);
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 const date = (value: string | null) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—";
-const metricTitle = (value: string) => ({ accuracy: "准确率", macro_f1: "Macro F1", weighted_f1: "Weighted F1",
+const metricTitle = (value: string) => ({ accuracy: "准确率", macro_f1: "Macro-F1", weighted_f1: "Weighted F1",
   recall: "召回率", precision: "宏平均精确率", rmse: "RMSE", faithfulness: "忠实度",
   hallucination_rate: "无依据断言率" })[value] || value;
 const pct = (value: string) => `${(Number(value) * 100).toFixed(2)}%`;
-type Page = "workspace" | "runs" | "history" | "settings" | "review" | "evaluations";
+type Page = "workspace" | "connect" | "runs" | "history" | "settings" | "review" | "evaluations";
+type Route = { page: Exclude<Page, "review"> } | { page: "review"; projectId?: string; reviewId: string };
 
-function readRoute(): { page: Page; reviewId: string } {
-  const [page, id] = window.location.hash.slice(1).split("/");
-  if (page === "review" && id) return { page, reviewId: id };
-  return { page: page === "history" || page === "settings" || page === "evaluations" || page === "runs" ? page : "workspace", reviewId: "" };
+function readRoute(): Route {
+  const hash = window.location.hash.slice(1);
+  const scoped = /^\/projects\/([\w.-]+)\/reviews\/([\w-]+)$/.exec(hash);
+  if (scoped) return { page: "review", projectId: scoped[1], reviewId: scoped[2] };
+  const legacy = /^review\/([\w-]+)$/.exec(hash);
+  if (legacy) return { page: "review", reviewId: legacy[1] };
+  return { page: hash === "history" || hash === "settings" || hash === "evaluations" || hash === "runs" || hash === "connect" ? hash : "workspace" };
 }
 
 function Badge({ value, children }: { value: string; children?: ReactNode }) {
@@ -46,13 +50,17 @@ function Badge({ value, children }: { value: string; children?: ReactNode }) {
 function App() {
   const [route, setRoute] = useState(readRoute);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [current, setCurrent] = useState(localStorage.getItem("runreview-project") || "digits");
+  const [selectedProject, setSelectedProject] = useState(localStorage.getItem("runreview-project") || "digits");
   const [runs, setRuns] = useState<Run[]>([]);
   const [history, setHistory] = useState<Row[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [newProject, setNewProject] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const linkedProject = route.page === "review" ? route.projectId : undefined;
+  const legacyReview = route.page === "review" && !route.projectId ? route.reviewId : undefined;
+  const current = linkedProject ?? selectedProject;
   const base = `/projects/${encodeURIComponent(current)}`;
   const refreshData = () => setRefresh(value => value + 1);
 
@@ -61,6 +69,28 @@ function App() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+
+  useEffect(() => {
+    if (!linkedProject) return;
+    setSelectedProject(linkedProject);
+    localStorage.setItem("runreview-project", linkedProject);
+  }, [linkedProject]);
+
+  useEffect(() => {
+    if (!legacyReview) return;
+    const controller = new AbortController();
+    setLinkError("");
+    api<{ project_id: string }>(`/reviews/${legacyReview}/location`, { signal: controller.signal })
+      .then(({ project_id }) => {
+        if (controller.signal.aborted) return;
+        window.history.replaceState(null, "", reviewHref(`/projects/${encodeURIComponent(project_id)}`, legacyReview));
+        setRoute(readRoute());
+      })
+      .catch(failure => { if (!controller.signal.aborted) setLinkError(message(failure)); });
+    return () => controller.abort();
+  }, [legacyReview]);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [route]);
 
   useEffect(() => {
     let mounted = true;
@@ -72,7 +102,9 @@ function App() {
         if (!mounted) return;
         setProjects(list);
         if (!list.some(item => item.id === current)) {
-          if (list.length) setCurrent(list[0].id);
+          setRuns([]);
+          setHistory([]);
+          if (!linkedProject && !legacyReview && list.length) setSelectedProject(list[0].id);
           return;
         }
         const [available, recent] = await Promise.all([api<Run[]>(base + "/runs"), api<Row[]>(base + "/reviews")]);
@@ -85,10 +117,10 @@ function App() {
     }
     void load();
     return () => { mounted = false; };
-  }, [base, current, refresh, route.page]);
+  }, [base, current, refresh, route.page, linkedProject, legacyReview]);
 
   function chooseProject(id: string, page: "workspace" | "runs" = "workspace") {
-    setCurrent(id);
+    setSelectedProject(id);
     localStorage.setItem("runreview-project", id);
     setRuns([]);
     setHistory([]);
@@ -122,7 +154,7 @@ function App() {
         </form>}
       </div>
       <nav aria-label="工作台">
-        <a href="#workspace" aria-current={route.page === "workspace" ? "page" : undefined}>科研工作台</a>
+        <a href="#workspace" aria-current={route.page === "workspace" || route.page === "connect" ? "page" : undefined}>科研工作台</a>
         <a href="#history" aria-current={["history", "review"].includes(route.page) ? "page" : undefined}>复盘记录</a>
         <a href="#evaluations" aria-current={route.page === "evaluations" ? "page" : undefined}>Agent 评测</a>
         <details open={route.page === "runs" || route.page === "settings"}>
@@ -137,10 +169,15 @@ function App() {
         <button className="quiet" onClick={refreshData} disabled={busy}>刷新</button>
       </header>
       {error && <div className="notice error" role="alert">{error}</div>}
-      {route.page === "workspace" && <ResearchWorkspace key={refresh} current={current} onConnect={chooseProject} />}
+      {(route.page === "workspace" || route.page === "connect") &&
+        <ResearchWorkspace key={`${route.page}/${refresh}`} current={current} onConnect={chooseProject} openPicker={route.page === "connect"} />}
       {route.page === "runs" && <ExperimentPage key={current} base={base} runs={runs} onImported={refreshData} />}
-      {route.page === "history" && <History rows={history} runs={runs} loading={busy} />}
-      {route.page === "review" && <ReviewPage key={`${current}/${route.reviewId}`} base={base} id={route.reviewId} />}
+      {route.page === "history" && <History base={base} rows={history} runs={runs} loading={busy} />}
+      {route.page === "review" && (route.projectId
+        ? <ReviewPage key={`${current}/${route.reviewId}`} base={base} id={route.reviewId} />
+        : linkError
+          ? <p className="notice error" role="alert">{linkError} <a href="#history">返回复盘记录</a></p>
+          : <p className="empty muted" role="status">正在查找报告所属项目…</p>)}
       {route.page === "settings" && <SettingsPage key={current} base={base} runs={runs} />}
       {route.page === "evaluations" && <EvaluationPage key={refresh} />}
     </main>
@@ -180,7 +217,7 @@ function ExperimentPage({ base, runs, onImported }: { base: string; runs: Run[];
       const result = await api<{ review_id: string }>(
         base + "/reviews", json("POST", { baseline_id: old, candidate_id: next, mode }),
       );
-      window.location.hash = `review/${result.review_id}`;
+      window.location.hash = reviewHref(base, result.review_id);
     } catch (failure) { setError(message(failure)); }
     finally { setAction(""); }
   }
@@ -226,15 +263,49 @@ function RunSelect({ label, value, onChange, runs }: {
   </select></label>;
 }
 
-function History({ rows, runs, loading }: { rows: Row[]; runs: Run[]; loading: boolean }) {
+function History({ base, rows, runs, loading }: { base: string; rows: Row[]; runs: Run[]; loading: boolean }) {
   const names = new Map(runs.map(run => [run.id, run.run_id]));
   return <><h1>复盘记录</h1><section className="panel listing">
-    {rows.length === 0 ? <p className="empty muted">{loading ? "正在加载…" : "当前项目还没有复盘记录。"}</p> :
+    {rows.length === 0 ? loading ? <p className="empty muted" role="status">正在加载…</p> :
+      <div className="empty flow"><p>当前项目还没有复盘记录。</p>
+        <div className="inline">
+          <a className="button primary" href={exampleReportHref} target="_blank" rel="noreferrer">打开示例报告</a>
+          <a className="button" href="#connect">连接我的项目</a>
+        </div>
+      </div> :
       <div className="scroll"><table><thead><tr><th>实验对</th><th>规则</th><th>状态</th><th>提交时间</th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.id}><td><a href={`#review/${row.id}`}>{names.get(row.baseline_id) || row.baseline_id} → {names.get(row.candidate_id) || row.candidate_id}</a></td>
+        <tbody>{rows.map(row => <tr key={row.id}><td><a href={reviewHref(base, row.id)}>{names.get(row.baseline_id) || row.baseline_id} → {names.get(row.candidate_id) || row.candidate_id}</a></td>
           <td>v{row.rule_version}</td><td><Badge value={row.status} /></td><td>{date(row.created_at)}</td></tr>)}</tbody>
       </table></div>}
   </section></>;
+}
+
+function hasDelta(check: Check): check is Check & { baseline: string; candidate: string; delta_display: string } {
+  return check.baseline != null && check.candidate != null && check.delta_display != null;
+}
+
+function metricChangeTitle(check: Check & { baseline: string; candidate: string }) {
+  const format = (value: string) => check.delta_unit === "pp" ? pct(value) : Number(value).toFixed(3);
+  const before = format(check.baseline);
+  const after = format(check.candidate);
+  const delta = Number(check.delta_display);
+  if (delta === 0) return `${metricTitle(check.metric)} 保持在 ${after}`;
+  return before === after ? `${metricTitle(check.metric)} 小幅${delta > 0 ? "上升" : "下降"}，约为 ${after}` :
+    `${metricTitle(check.metric)} 从 ${before} ${delta > 0 ? "升至" : "降至"} ${after}`;
+}
+
+function recallChange(check: Check & { baseline: string; candidate: string }) {
+  const before = check.baseline_count != null && check.baseline_support != null ?
+    `${check.baseline_count}/${check.baseline_support}` : pct(check.baseline);
+  const after = check.candidate_count != null && check.candidate_support != null ?
+    `${check.candidate_count}/${check.candidate_support}` : pct(check.candidate);
+  return `${check.slice_label || check.slice_key} ${before} → ${after}`;
+}
+
+function goToReportSection(id: string) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: "start" });
 }
 
 function ReviewPage({ base, id }: { base: string; id: string }) {
@@ -287,20 +358,48 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
     finally { setApproving(false); }
   }
 
+  function showSamples(focus: SampleFocus) {
+    setSampleFocus(focus);
+    goToReportSection("sample-review");
+  }
+
   const report = review?.report;
+  const comparable = review?.comparison_status === "comparable";
+  const primaryId = report?.findings.find(item => item.finding_code === "primary_change")?.evidence_ids[0];
+  const primary = comparable ? report?.checks.filter(hasDelta).find(check => check.evidence_id === primaryId) : undefined;
+  const recallChanges = comparable ? (report?.checks || []).filter(hasDelta).filter(check => check.metric === "recall" &&
+    /^label_\d+$/.test(check.slice_key || "") && Number(check.delta_display) !== 0)
+    .sort((a, b) => Number(a.delta_display) - Number(b.delta_display)) : [];
+  const worst = recallChanges.find(check => Number(check.delta_display) < 0);
+  const best = recallChanges.filter(check => Number(check.delta_display) > 0).at(-1);
+  const sampleCheck = worst || best;
+  const showSampleSection = report && (!comparable || report.checks.some(check =>
+    ["accuracy", "macro_f1", "recall", "faithfulness", "hallucination_rate"].includes(check.metric)));
   return <>
     <a className="back" href="#history">← 返回复盘记录</a>
-    <h1>复盘详情</h1>
+    <h1>实验复盘</h1>
     {error && <div className="notice error" role="alert">{error}</div>}
-    {!review ? <p role="status">正在读取复盘…</p> : <>
+    {!review ? !error && <p role="status">正在读取复盘…</p> : <>
       <section className="result-intro panel" aria-label="复盘摘要">
         <div className="result-text">
-          <div className="badges"><Badge value={review.execution_status} />
-            {review.comparison_status && <Badge value={review.comparison_status} />}
-            {report && <Badge value={report.report_mode} />}
-          </div>
-          <h2>{report?.summary || (review.failure_code ? `执行失败 · ${review.failure_code}` : `当前步骤 · ${human(review.step)}`)}</h2>
+          <div>{report && review.comparison_status ?
+            <Badge value={review.comparison_status} /> : <Badge value={review.execution_status} />}</div>
+          <h2>{primary ? metricChangeTitle(primary) : report?.summary ||
+            (review.failure_code ? `执行失败 · ${review.failure_code}` : `当前步骤 · ${human(review.step)}`)}</h2>
+          {(worst || best) && <p className="result-recall">
+            {worst && <span><strong>召回降幅最大</strong> {recallChange(worst)}</span>}
+            {best && <span><strong>召回升幅最大</strong> {recallChange(best)}</span>}
+          </p>}
+          {(sampleCheck || report?.research_diagnosis || primary) && <div className="inline">
+            {sampleCheck && <button className="primary" onClick={() =>
+              showSamples({ label: Number(sampleCheck.slice_key!.slice(6)), category: worst ? "new" : "fixed" })}>
+              查看 {sampleCheck.slice_label || sampleCheck.slice_key} {worst ? "错分" : "纠正样本"}
+            </button>}
+            {report?.research_diagnosis && <button onClick={() => goToReportSection("next-verification")}>查看下一步验证</button>}
+            {primary && !sampleCheck && <button onClick={() => openEvidence(primary.evidence_id)}>查看主指标证据</button>}
+          </div>}
           {report && <p><code>{report.baseline_run}</code> → <code>{report.candidate_run}</code></p>}
+          <p className="muted">模型调用 <strong>{review.model_calls}</strong>{report && !review.model_calls ? " · 本地复核" : ""}</p>
           {report?.reproduced_method && <p className="muted">基线是按本项目协议记录的论文复现 · {report.reproduced_method}</p>}
           {review.fallback_reason && <p className="warning">降级原因 · {review.fallback_reason}</p>}
         </div>
@@ -308,43 +407,43 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
           <button onClick={() => showRules(review.rules_version)}>规则 {review.rules_version}</button>
           {report && <a className="button" href={"/api/v1" + path + "/markdown"} download>导出 Markdown</a>}
           {report && (review.approval_status === "approved" ? <Badge value="approved" /> :
-            <button className="primary" onClick={approve} disabled={approving}>标记已审核</button>)}
+            <button onClick={approve} disabled={approving}>标记已审核</button>)}
         </div>
       </section>
-      {report && <ArchitectureSection architecture={report.architecture} targets={report.metric_digest?.targets || []} />}
-      <div className="review-layout">
-        <div className="flow">
-          {report && <section className="panel listing">
-            <div className="panel-title"><h2>指标与证据</h2></div>
-            {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围。详情见下方发现。</p> :
+      <div className="flow">
+          {showSampleSection && <div className="panel">
+            <SampleReviewSection path={path} checks={report.checks} focus={sampleFocus} />
+          </div>}
+          {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
+            pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
+            showSamples={showSamples} />}
+          {report && <details className="panel report-details listing">
+            <summary>指标与证据</summary>
+            {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围，详情见「规则检查与调查记录」。</p> :
               <div className="scroll"><table><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>差值</th><th>判定</th></tr></thead>
                 <tbody>{report.checks.map(check => <CheckRow key={check.evidence_id} check={check} view={openEvidence} />)}</tbody>
               </table></div>}
             {report.metric_digest && <MetricSummary digest={report.metric_digest} profile={review.model_profile}
               view={report.architecture?.candidate} openEvidence={openEvidence} />}
-            {(review.comparison_status !== "comparable" || report.checks.some(check =>
-              ["accuracy", "macro_f1", "recall", "faithfulness", "hallucination_rate"].includes(check.metric))) &&
-              <SampleReviewSection path={path} checks={report.checks} focus={sampleFocus} />}
             {!!report.metric_definitions?.length && <MetricDefinitions specs={report.metric_definitions} />}
-          </section>}
+          </details>}
           {!!report?.paper_comparisons?.length && <PaperComparisons rows={report.paper_comparisons} base={base} />}
-          {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
-            pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
-            showSamples={focus => { setSampleFocus(focus); document.getElementById("sample-review")?.scrollIntoView({block: "start"}); }} />}
-          {report && <section className="panel listing" aria-label="发现与下一步">
-            <div className="panel-title"><h2>发现与下一步</h2></div>
-            <ul className="findings">{report.findings.map((item, index) => <li key={index}>
+          {report && <details className="panel report-details listing">
+            <summary>规则检查与调查记录</summary>
+            <ul className="findings">{report.findings.filter(item => !primary || item.finding_code !== "primary_change").map((item, index) => <li key={index}>
               <span className="muted">{item.origin === "rule" ? "规则" : "调查"}</span>
               <p>{item.message}</p>
               <div className="inline">{item.evidence_ids.map((evidenceId, i) =>
                 <button className="quiet" key={evidenceId} onClick={() => openEvidence(evidenceId)}>查看证据 {i + 1}</button>)}</div>
             </li>)}</ul>
             {report.next_actions.length > 0 && <ol className="actions">{report.next_actions.map(action => <li key={action}>{action}</li>)}</ol>}
-          </section>}
-        </div>
-        <section className="panel timeline">
-          <div className="panel-title"><h2>执行时间线</h2></div>
-          <p className="muted">模型调用 <strong>{review.model_calls}</strong></p>
+          </details>}
+          {report && <details className="panel report-details">
+            <summary>模型结构图</summary>
+            <ArchitectureSection architecture={report.architecture} targets={report.metric_digest?.targets || []} />
+          </details>}
+        <details className="panel report-details timeline">
+          <summary>执行时间线</summary>
           {review.model_profile && <p className="muted model-meta">
             {review.model_profile.provider === "off" ? "仅规则" : <>{review.model_profile.provider === "fake" ? "本地模拟" : "真实模型"} · <code>{review.model_profile.model}</code></>}
             {!!report?.investigation?.usage_reported_calls && <span>用量 {report.investigation.input_tokens.toLocaleString()} 输入 / {report.investigation.output_tokens.toLocaleString()} 输出 Token</span>}
@@ -354,7 +453,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
             {Object.keys(item.details).length > 0 && <span>{Object.entries(item.details).map(([, value]) => human(value)).join(" · ")}</span>}
             <time dateTime={item.created_at}>{date(item.created_at)}</time>
           </li>)}</ol>
-        </section>
+        </details>
       </div>
     </>}
     {selected && <Modal title="查看证据" onClose={() => setSelected(null)}>

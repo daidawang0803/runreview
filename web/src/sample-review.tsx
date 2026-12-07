@@ -64,7 +64,7 @@ export function SampleReviewSection({ path, checks, focus }: { path: string; che
   }
 
   const heading = data?.status === "qa_ready" ? "逐条核对问答陈述" : "逐样本错分复核";
-  return <section id="sample-review" className="sample-review" aria-label={heading}>
+  return <section id="sample-review" tabIndex={-1} className="sample-review" aria-label={heading}>
     <div className="panel-title"><h3>{heading}</h3><span className="muted sample-source">{data?.status === "ready" ? `${label ? `类别 ${name(label)}` : "同一测试集"} · ${data.sample_count} 个样本` : ""}</span></div>
     {error && <div className="notice error" role="alert">{error} <button className="quiet" onClick={() => setRetry(value => value + 1)}>重试</button></div>}
     {!data && loading && <p className="muted" role="status">正在对齐两侧预测…</p>}

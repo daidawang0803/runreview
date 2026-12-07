@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Check, Diagnosis, FeedbackTarget } from "./api";
+import { reviewHref, type Check, type Diagnosis, type FeedbackTarget } from "./api";
 import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
 import type { SampleFocus } from "./sample-review";
@@ -44,14 +44,14 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <pre>{JSON.stringify(fact.data, null, 2)}</pre>
     </details>;
   };
-  return <section className="panel research-section research-diagnosis" aria-label="研究诊断">
+  return <section id="next-verification" tabIndex={-1} className="panel research-section research-diagnosis" aria-label="研究诊断">
     <div className="panel-title"><h2>下一步验证</h2><span className="badge">{statuses[report.status] || report.status}</span></div>
     {report.reason && <p>{report.reason}</p>}
     {(report.feedback || report.preference_usage) &&
       <section className="research-feedback" aria-label="反馈与偏好使用">
         <h3>反馈与偏好使用</h3>
         {report.feedback && <>
-          <p>本次要求 · {report.feedback.text} <a href={`#review/${report.feedback.source_review_id}`}>查看来源报告</a></p>
+          <p>本次要求 · {report.feedback.text} <a href={reviewHref(base, report.feedback.source_review_id)}>查看来源报告</a></p>
           {report.feedback.target?.label && <p className="muted">对应原报告 · {report.feedback.target.label}</p>}
           <p>{report.feedback.applied_to_saved_outputs ? "影响了「下一步验证」：先核对已有结果。" :
             report.feedback.supplied_to.length > 0 ? "已供模型参考 · " + report.feedback.supplied_to.join("、") :
@@ -109,7 +109,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
     </article>)}
     {canRevisit && <ValidationPlans path={reviewPath + "/validation-plans"} base={base} pair={pair} checks={checks} origin={plan}
       clearOrigin={() => setPlan(null)} />}
-    {canRevisit && <ReportFeedback path={reviewPath} panel={feedbackPanel} target={target}
+    {canRevisit && <ReportFeedback path={reviewPath} base={base} panel={feedbackPanel} target={target}
       clearTarget={() => setTarget(null)} />}
     {report.excerpts.length > 0 && <details>
       <summary>调查读取的论文片段</summary>

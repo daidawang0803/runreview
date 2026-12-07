@@ -310,6 +310,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def list_reviews(project_id: Key, limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0):
         return repo.list_reviews(project_id, limit, offset)
 
+    @app.get("/api/v1/reviews/{review_id}/location")
+    def review_location(review_id: UUID):
+        return {"project_id": repo.review_project(str(review_id))}
+
     @app.post(project + "/reviews")
     def submit(project_id: Key, body: NewReview, response: Response, request: Request):
         override = "off" if body.mode == "rules" else None

@@ -29,11 +29,11 @@ export function ArchitectureSection({ architecture, targets }: {
   const geometry = graph && layout(graph);
   const flagged = new Set(side === "candidate" ? targets.map(target => target.node_id) : []);
 
-  return <section className="panel listing model-structure" aria-label="模型结构图">
-    <div className="panel-title"><h2>模型结构图</h2>{architecture && <div className="inline" aria-label="切换模型">
+  return <section className="model-structure" aria-label="模型结构预览">
+    {architecture && <div className="panel-title inline" aria-label="切换模型">
       <button aria-pressed={side === "baseline"} onClick={() => setSide("baseline")}>基线</button>
       <button aria-pressed={side === "candidate"} onClick={() => setSide("candidate")}>候选</button>
-    </div>}</div>
+    </div>}
     {view && <p className="model-label"><strong>{view.model}</strong> <code>{view.run_id}</code></p>}
     {graph && geometry ? <div className="graph-scroll">
       <div className="model-graph" style={{ width: geometry.width, height: geometry.height }} role="list" aria-label="模型数据流">
