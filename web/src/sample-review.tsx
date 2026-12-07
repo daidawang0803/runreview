@@ -134,9 +134,9 @@ export function SampleReviewSection({ path, checks, focus }: { path: string; che
 
 function SampleRow({ sample, name }: { sample: Sample; name: (value: number) => string }) {
   return <li className="sample-row">
-    {sample.pixels ? <div className="sample-image" role="img" aria-label={`样本 ${sample.sample_id} 的 8 × 8 原始灰度图`}>
+    {sample.pixels && <div className="sample-image" role="img" aria-label={`样本 ${sample.sample_id} 的 8 × 8 原始灰度图`}>
       {sample.pixels.map((value, index) => <span key={index} style={{ opacity: value / 16 }} />)}
-    </div> : <small className="sample-no-image">无原图</small>}
+    </div>}
     <div className="sample-predictions">
       <div className="inline"><code>{sample.sample_id}</code>{sample.priority && <span className="badge triggered">触发提醒类别</span>}</div>
       <dl><div><dt>真实标签</dt><dd>{name(sample.actual)}</dd></div><div><dt>基线预测</dt><dd>{name(sample.baseline)}</dd></div>
