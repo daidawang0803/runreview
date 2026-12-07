@@ -329,6 +329,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
           </section>}
           {!!report?.paper_comparisons?.length && <PaperComparisons rows={report.paper_comparisons} base={base} />}
           {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
+            pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
             showSamples={focus => { setSampleFocus(focus); document.getElementById("sample-review")?.scrollIntoView({block: "start"}); }} />}
           {report && <section className="panel listing" aria-label="发现与下一步">
             <div className="panel-title"><h2>发现与下一步</h2></div>

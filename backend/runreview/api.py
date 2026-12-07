@@ -18,6 +18,7 @@ from .preferences import COOKIE, Preferences
 from .report_markdown import render_markdown
 from .repository import Problem, Repository
 from .settings import Settings
+from .validation import AttemptInput, PlanInput, ValidationPlans, VerdictInput
 from .workspaces import WorkspaceSync, load_profile
 from .workspace_context import context_history, context_revision, save_card, update_context, update_profile_fields, wiki_cards
 
@@ -109,6 +110,7 @@ def ensure_researcher(request: Request, response: Response) -> UUID:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     repo = Repository(settings)
+    validation = ValidationPlans(repo)
     workspace = WorkspaceSync(repo, settings.workspace_root) if settings.workspace_root else None
     preferences = Preferences(settings)
 
@@ -355,6 +357,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(review + "/evidence/{evidence_id}")
     def evidence_detail(project_id: Key, review_id: UUID, evidence_id: Key):
         return repo.get_evidence(project_id, str(review_id), evidence_id)
+
+    plan_route = review + "/validation-plans"
+
+    @app.get(plan_route)
+    def validation_plans(project_id: Key, review_id: UUID):
+        return validation.list(project_id, str(review_id))
+
+    @app.post(plan_route)
+    def save_validation_plan(project_id: Key, review_id: UUID, body: PlanInput):
+        return {"plan_id": validation.create(project_id, str(review_id), body)}
+
+    @app.post(plan_route + "/{plan_id}/attempts", status_code=202)
+    def attach_validation_run(project_id: Key, review_id: UUID, plan_id: UUID, body: AttemptInput):
+        return {"review_id": validation.attach(project_id, str(review_id), str(plan_id), str(body.candidate_id))}
+
+    @app.put(plan_route + "/{plan_id}/attempts/{candidate_id}/verdict", status_code=204)
+    def assess_validation(project_id: Key, review_id: UUID, plan_id: UUID, candidate_id: UUID, body: VerdictInput):
+        validation.assess(project_id, str(review_id), str(plan_id), str(candidate_id), body)
 
     @app.get(review + "/markdown")
     def download_markdown(project_id: Key, review_id: UUID):

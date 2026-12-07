@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import type { Diagnosis, FeedbackTarget } from "./api";
+import type { Check, Diagnosis, FeedbackTarget } from "./api";
 import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
 import type { SampleFocus } from "./sample-review";
+import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-plans";
 
 const statuses: Record<string, string> = {
   recommended: "原文支持待验证方法", insufficient_evidence: "证据不足", model_unavailable: "模型核验未完成",
@@ -11,12 +12,22 @@ const statuses: Record<string, string> = {
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
 
-export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSamples }: {
+export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSamples, pair, checks }: {
   report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSamples: (focus: SampleFocus) => void;
+  pair: SourcePair; checks: Check[];
 }) {
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
+  const [plan, setPlan] = useState<PlanOrigin | null>(null);
   const feedbackPanel = useRef<HTMLDetailsElement>(null);
   const canRevisit = report.status !== "scope_unverified";
+  const config = report.facts.find(item => item.id === "local-config")?.data;
+  const changedKeys = config && typeof config === "object" ? Object.keys(config) : [];
+  const parameter = changedKeys.length === 1 ? changedKeys[0] : undefined;
+  const reviewPath = base + "/reviews/" + reviewId;
+  function startPlan(origin: PlanOrigin) {
+    setPlan(origin);
+    document.getElementById("validation-plans")?.scrollIntoView({block: "start"});
+  }
   function selectTarget(next: FeedbackTarget) {
     setTarget(next);
     if (feedbackPanel.current) {
@@ -66,6 +77,9 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
             {item.sample_category === "new" ? "打开该类新增错分" : "打开该类已纠正样本"}
           </button>}
           {item.evidence_ids.map(evidence)}
+          {canRevisit && <button className="quiet" onClick={() => startPlan({
+            kind: "question", index: i, evidence: item.evidence_ids, controls: item.controls || "", hypothesis: "", parameter,
+          })}>创建验证计划</button>}
           {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "question", index: i })}>反馈这条问题</button>}
         </div>
       </li>)}</ul>
@@ -80,6 +94,10 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
         <div><dt>评价指标</dt><dd>{suggestion.target_metric} · 同时核对 {suggestion.guard_metric}</dd></div>
       </dl>
       <div className="inline">{suggestion.evidence_ids.map(evidence)}
+        {canRevisit && <button className="quiet" onClick={() => startPlan({
+          kind: "suggestion", index: i, evidence: suggestion.evidence_ids, controls: suggestion.control,
+          hypothesis: suggestion.hypothesis, targetMetric: suggestion.target_metric, guardMetric: suggestion.guard_metric, parameter,
+        })}>创建验证计划</button>}
         {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: i })}>反馈这条建议</button>}
       </div>
       <blockquote>{suggestion.quote}</blockquote>
@@ -89,7 +107,9 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       </a>
       <SaveToWiki review={base + "/reviews/" + reviewId} index={i} />
     </article>)}
-    {canRevisit && <ReportFeedback path={base + "/reviews/" + reviewId} panel={feedbackPanel} target={target}
+    {canRevisit && <ValidationPlans path={reviewPath + "/validation-plans"} base={base} pair={pair} checks={checks} origin={plan}
+      clearOrigin={() => setPlan(null)} />}
+    {canRevisit && <ReportFeedback path={reviewPath} panel={feedbackPanel} target={target}
       clearTarget={() => setTarget(null)} />}
     {report.excerpts.length > 0 && <details>
       <summary>调查读取的论文片段</summary>

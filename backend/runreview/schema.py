@@ -158,3 +158,29 @@ paper_lexical_index = func.to_tsvector(
 )
 Index("research_chunks_document", paper_chunks.c.project_id, paper_chunks.c.file_hash)
 Index("research_chunks_lexical", paper_lexical_index, postgresql_using="gin")
+
+validation_plans = Table(
+    "validation_plans", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("project_id", ForeignKey("projects.id"), nullable=False),
+    Column("source_review_id", ForeignKey("reviews.id"), nullable=False),
+    Column("baseline_id", String(36), nullable=False),
+    Column("plan_key", String(64), nullable=False, unique=True),
+    Column("spec", JSONB, nullable=False),
+    Column("created_at", instant, nullable=False, server_default=func.clock_timestamp()),
+    ForeignKeyConstraint(["project_id", "baseline_id"], ["runs.project_id", "runs.id"]),
+)
+Index("validation_plans_source", validation_plans.c.source_review_id, validation_plans.c.created_at)
+
+validation_attempts = Table(
+    "validation_attempts", metadata,
+    Column("plan_id", ForeignKey("validation_plans.id"), primary_key=True),
+    Column("candidate_id", ForeignKey("runs.id"), primary_key=True),
+    Column("review_id", ForeignKey("reviews.id"), nullable=False),
+    Column("changes", JSONB, nullable=False),
+    Column("verdict", String(20)),
+    Column("notes", Text),
+    Column("assessed_at", instant),
+    Column("created_at", instant, nullable=False, server_default=func.clock_timestamp()),
+    CheckConstraint("verdict IN ('supported', 'unsupported', 'inconclusive')", name="valid_validation_verdict"),
+)

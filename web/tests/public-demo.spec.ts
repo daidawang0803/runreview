@@ -45,6 +45,15 @@ test("public traffic demo traces a regression and lets a reader review it again 
   expect(markdown).toContain("538/565");
   expect(markdown).toContain("cnn-lstm-unweighted/predictions.jsonl");
 
+  await diagnosis.getByRole("button", {name: "创建验证计划"}).first().click();
+  const planSection = diagnosis.getByRole("region", {name: "验证计划"});
+  await planSection.getByLabel("要验证的假设").fill("降低类别权重强度能改善目标召回。");
+  await expect(planSection.getByLabel("只改一个参数")).toHaveValue("class_weight");
+  await planSection.getByLabel("怎么判断是否支持").fill("目标召回提升，同时整体 Macro-F1 不下降。");
+  await planSection.getByRole("button", {name: "保存验证计划"}).click();
+  await expect(planSection.getByRole("heading", {name: "降低类别权重强度能改善目标召回。"})).toBeVisible();
+  await expect(planSection.getByText("关联新实验", {exact: true})).toBeVisible();
+
   const sourceUrl = page.url();
   const project = await page.getByLabel("当前项目").inputValue();
   const sourceId = sourceUrl.split("/").pop();

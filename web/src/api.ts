@@ -55,7 +55,7 @@ export type MetricDigest = { origin: "agent" | "rules"; points: Finding[]; targe
 export type ModelProfile = { provider: string; model: string };
 export type Event = { id: number; type: string; created_at: string; details: Record<string, string | number> };
 export type Review = {
-  review_id: string; execution_status: string; comparison_status: string | null;
+  review_id: string; baseline_id: string; candidate_id: string; execution_status: string; comparison_status: string | null;
   step: string; rules_version: string; approval_status: string; model_calls: number;
   failure_code: string | null; fallback_reason: string | null; events: Event[];
   model_profile?: ModelProfile;

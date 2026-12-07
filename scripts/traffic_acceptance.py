@@ -143,7 +143,7 @@ def export(root, run_id, model, dataset_id, protocol, row_ids, labels, predicted
                       "slices": labels_and_counts}, ensure_ascii=False), flush=True)
 
 
-def train_cnn_lstm(features, labels, training, testing, path):
+def train_cnn_lstm(features, labels, training, testing, path, *, weak_only=False):
     import torch
 
     torch.set_num_threads(2)
@@ -155,7 +155,10 @@ def train_cnn_lstm(features, labels, training, testing, path):
     classes = len(np.unique(labels))
     counts = torch.bincount(train_labels, minlength=classes)
     weights = len(training) / (classes * counts)
-    for name, class_weight, criterion_weights in (("cnn-lstm-unweighted", "uniform", None), ("cnn-lstm-balanced", "balanced", weights)):
+    variants = (("cnn-lstm-unweighted", "uniform", None), ("cnn-lstm-balanced", "balanced", weights))
+    if weak_only:
+        variants = (("cnn-lstm-sqrt-balanced", "sqrt-balanced", weights.sqrt()),)
+    for name, class_weight, criterion_weights in variants:
         torch.manual_seed(SEED)
         net = module.HybridCNNLSTM(features.shape[1], classes, config_path=str(path / "config.yaml"))
         optimizer = torch.optim.Adam(net.parameters(), lr=0.001)
@@ -276,7 +279,10 @@ def main():
     parser.add_argument("case", choices=tuple(CONFIGURATIONS))
     parser.add_argument("--sources", type=Path, default=Path("artifacts/traffic-acceptance/sources"))
     parser.add_argument("--workspaces", type=Path, default=Path("research-workspaces"))
+    parser.add_argument("--weak-candidate", action="store_true", help="For medium: run only the square-root-weight validation candidate.")
     args = parser.parse_args()
+    if args.weak_candidate and args.case != "medium":
+        parser.error("--weak-candidate only applies to the CNN-LSTM medium case")
     project_id, name, dataset_name, paper_name, question = CONFIGURATIONS[args.case]
     source = args.sources / ("etbert" if args.case == "advanced" else args.case)
     raw = source / dataset_name
@@ -294,7 +300,7 @@ def main():
     if args.case == "simple":
         outputs = train_forest(features, labels, training, testing)
     else:
-        outputs = train_cnn_lstm(features, labels, training, testing, source)
+        outputs = train_cnn_lstm(features, labels, training, testing, source, weak_only=args.weak_candidate)
     for run_id, model, predicted, params, graph in outputs:
         export(root, run_id, model, dataset_id, "iscx-feature-group-v1", sample_ids[testing], labels[testing], predicted, params, graph)
 

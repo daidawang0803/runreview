@@ -55,6 +55,17 @@ python scripts/traffic_acceptance.py advanced
 
 `verify_traffic.ps1` 从三个项目读取已自动发现的运行，配置对应类别规则，等待真实模型报告发布并导出逐样本复核到 `artifacts/traffic-acceptance`。两组 ARFF 和包级样本均缺少采集会话标识，实验检验导入、复算和诊断路径，适用范围以这些固定子集为准。
 
+### 一次实际验证 · 弱类别加权
+
+从加密流量报告中针对 VPN-CHAT 的待验证问题创建计划，验证基线选 `cnn-lstm-balanced`。先记录判读条件，要求 VPN-CHAT 召回提高，MAIL 召回与总体 Macro-F1 至少维持。保持同一 CNN-LSTM、数据划分、种子 42、7 个 epoch、批大小和学习率，只把平衡权重 `w` 换成 `sqrt(w)`。
+
+```powershell
+$env:PYTHONPATH = 'backend'
+python scripts/traffic_acceptance.py medium --workspaces artifacts/validation-runs --weak-candidate
+```
+
+把生成的 `cnn-lstm-sqrt-balanced` 运行包放入项目的 `experiments/`。工作台同步后在原报告的验证计划里选择「关联新实验」。实测 VPN-CHAT 从 **33/239** 提升至 **38/239**，Macro-F1 从 **34.19%** 提升至 **34.79%**，MAIL 从 **15/49** 降至 **0/49**。工作台确认记录中只有 `class_weight` 变化，评估口径可比。由于 MAIL 守护指标下降，判读为「未支持假设」。这是在已观察过的固定测试集上的单次探索性验证。
+
 ## 接入训练方的结果
 
 在分类项目的评估脚本中接一次导出。为相同测试集合沿用样本 ID、数据快照和指标口径版本。为每次训练传入独立的 `run_id`，并沿用项目定义的整数类别编码。

@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import os
 from pathlib import Path
+from shutil import copytree
 import subprocess
 import sys
 from time import monotonic, sleep
@@ -12,6 +13,7 @@ import pytest
 from sqlalchemy import func, select
 
 from runreview.api import create_app
+from runreview.cli import load_package
 from runreview.queue import LostLease
 from runreview.repository import Repository
 from runreview.schema import reports, reviews
@@ -51,6 +53,73 @@ def wait_until(condition, timeout=12):
             return value
         sleep(0.05)
     raise AssertionError("expected state was not reached before the deadline")
+
+
+def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
+    repo, project_id = application
+    root = tmp_path / project_id
+    copytree(ROOT / "examples/public-traffic-class-weight", root)
+    profile = root / "project/profile.toml"
+    profile.write_text(profile.read_text(encoding="utf-8").replace('"public-traffic-class-weight"', f'"{project_id}"'),
+                       encoding="utf-8")
+    url = f"/api/v1/projects/{project_id}"
+    with TestClient(create_app(replace(repo.settings, workspace_root=tmp_path))) as client:
+        assert client.post("/api/v1/research/workspaces", json={"directory": project_id}).status_code == 201
+        def visible_runs():
+            items = client.get(url + "/runs").json()
+            return items if len(items) == 2 else None
+
+        imported = {item["run_id"]: item["id"] for item in wait_until(visible_runs)}
+        base_id, current_id = (imported[name] for name in ("cnn-lstm-unweighted", "cnn-lstm-balanced"))
+        version = client.get(url + "/context/profile").json()["version"]
+        assert client.put(url + "/research-baseline", json={"run_id": base_id, "expected": version}).is_success
+        submitted = client.post(url + "/reviews", json={"baseline_id": base_id, "candidate_id": current_id,
+                                                       "mode": "research", "use_project_baseline": True})
+        assert submitted.status_code == 202, submitted.text
+        source_id = submitted.json()["review_id"]
+        assert Worker(repo).run_one()
+        source = f"{url}/reviews/{source_id}"
+        original = client.get(source).json()["report"]
+        endpoint = source + "/validation-plans"
+        plan = {
+            "source_kind": "question", "source_index": 0, "baseline_id": current_id, "parameter": "class_weight",
+            "hypothesis": "减小权重强度能改善 VPN-CHAT 召回。", "controls": "保持模型、数据、训练种子和参数一致。",
+            "criterion": "目标召回改善，同时 Macro-F1 至少维持原值。",
+            "target": {"metric": "recall", "slice_key": "label_8"}, "guards": [{"metric": "macro_f1"}],
+        }
+        created = client.post(endpoint, json=plan)
+        assert created.is_success, created.text
+        plan_id = created.json()["plan_id"]
+        assert client.post(endpoint, json=plan).json()["plan_id"] == plan_id
+        current_rules = client.get(url + "/rules").json()
+        change = current_rules["config"] | {"primary_metric": "accuracy"}
+        assert client.put(url + "/rules", json={"expected_version": current_rules["active_version"], "config": change}).is_success
+        attempts = f"{endpoint}/{plan_id}/attempts"
+        assert client.post(attempts, json={"candidate_id": base_id}).status_code == 422
+        assert client.post(attempts.replace(project_id, "digits"), json={"candidate_id": base_id}).status_code == 404
+        run, _, blob = load_package(root / "experiments/cnn-lstm-balanced")
+        run = run.model_copy(update={"project_id": project_id, "params": run.params | {"class_weight": "sqrt-balanced"}})
+        for name, update, comparable in (
+            ("new-output-fixture", {}, True), ("changed-data-fixture", {"dataset_snapshot_id": "other"}, False),
+        ):
+            candidate_id, _ = repo.store_run(project_id, run.model_copy(update={"run_id": name} | update), blob)
+            payload = {"candidate_id": candidate_id}
+            attached = client.post(attempts, json=payload)
+            assert attached.status_code == 202, attached.text
+            result_id = attached.json()["review_id"]
+            assert client.post(attempts, json=payload).json()["review_id"] == result_id
+            assert Worker(repo).run_one()
+            assert client.get(f"{url}/reviews/{result_id}").json()["report"]["rules_version"] == original["rules_version"]
+            records = client.get(endpoint).json()[0]["attempts"]
+            result = next(item for item in records if item["candidate_id"] == candidate_id)
+            assert result["can_decide"] is comparable
+            assert result["comparison_status"] == ("comparable" if comparable else "incompatible")
+            if comparable:
+                assert result["metrics"][0]["check"]["candidate_count"] == 33
+            assertion = {"verdict": "unsupported", "notes": "本测试数据的目标召回没有变化。"}
+            put = client.put(f"{attempts}/{candidate_id}/verdict", json=assertion)
+            assert put.status_code == (204 if comparable else 422), put.text
+        assert client.get(source).json()["report"] == original
 
 
 def test_duplicate_upload_and_concurrent_submission(application):
