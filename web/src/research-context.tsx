@@ -23,7 +23,7 @@ export function ResearchContext({ base }: { base: string }) {
   const [busy, setBusy] = useState(false);
 
   async function open(next: typeof section) {
-    setSection(next); setInfo(""); setError(""); setEditing(null); setContent(""); setUseSaved(false); setRevision(null); setBusy(true);
+    setSection(next); setInfo(""); setError(""); setEditing(null); setContent(""); setUseSaved(false); setRevision(null); setMemo(null); setBusy(true);
     try {
       if (next === "profile" || next === "notes") {
         const result = await api<Revision>(base + "/context/" + next);
@@ -69,22 +69,31 @@ export function ResearchContext({ base }: { base: string }) {
         <code>{item.version.slice(0, 12)}</code> · {new Date(item.modified_at * 1000).toLocaleString("zh-CN")}
       </li>)}</ul></details>
     </div>}
-    {section === "preferences" && memo && <div className="research-editor">
-      <p>偏好随当前浏览器档案跨项目使用。保存时，工作台会将填入的文字送至已配置的向量服务。</p>
-      {!memo.enabled ? <p className="muted">向量服务尚未配置。</p> : <>
-        <ul className="research-runs">{memo.items.map(item => <li key={item.id}>
+    {section === "preferences" && <section className="research-editor preference-panel" aria-label="跨项目的复盘习惯">
+      <h3>跨项目的复盘习惯</h3>
+      <p>保存你希望反复沿用的研究习惯。同一个浏览器档案下，新建的 Agent 复盘可以参考这些偏好来安排下一步。</p>
+      {busy && !memo && <p className="muted" role="status">正在读取偏好…</p>}
+      {memo && !memo.enabled && <div className="notice preference-status" role="status">
+        <strong>当前无法保存跨项目偏好</strong>
+        <p>工作台还没配置记忆所需的向量服务。只想调整一份报告时，可以在报告里用「反馈并复查」。</p>
+      </div>}
+      <p><strong>例如，先查错分再重跑。</strong> 勾选「优先用已有结果检查」并保存后，两次实验可比时，Agent 会建议先核对现有预测。实际采用的偏好会显示在报告的「反馈与偏好使用」里。</p>
+      {memo?.enabled && <>
+        {memo.items.length ? <ul className="research-runs" aria-label="已保存的偏好">{memo.items.map(item => <li key={item.id}>
           <span>{item.text}{item.prefer_saved_outputs && <small> · 先复核已有结果</small>}</span><div className="inline">
             <button disabled={busy} onClick={() => { setEditing(item.id); setContent(item.text); setUseSaved(!!item.prefer_saved_outputs); }}>编辑</button>
             <button disabled={busy} onClick={() => void save(true, item.id)}>删除</button></div>
-        </li>)}</ul>
+        </li>)}</ul> : <p className="muted">还没有保存偏好。</p>}
         <label>{editing ? "编辑已确认的偏好" : "希望在不同项目中沿用的偏好"}
-          <textarea value={content} rows={2} maxLength={500} onChange={event => setContent(event.target.value)} />
+          <textarea value={content} rows={2} maxLength={500} placeholder="例如：先用已有预测定位错分，再决定是否重跑。"
+            onChange={event => setContent(event.target.value)} />
         </label>
         <label className="inline"><input type="checkbox" checked={useSaved} onChange={event => setUseSaved(event.target.checked)} />优先用已有结果检查</label>
+        <p className="muted">保存时，这段文字会发送给工作台已配置的向量服务。</p>
         <div className="inline"><button disabled={busy || content.trim().length < 3} onClick={() => void save()}>确认保存偏好</button>
           {editing && <button onClick={() => { setEditing(null); setContent(""); setUseSaved(false); }}>取消编辑</button>}</div>
       </>}
-    </div>}
+    </section>}
     {section === "wiki" && <div className="research-editor">
       {pages.length === 0 && <p className="muted">在报告中把一项待验证的方法记入 Wiki。</p>}
       {pages.map(page => <details key={page.id}>

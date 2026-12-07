@@ -79,6 +79,9 @@ small { font-size: .8rem; color: var(--muted); }
 .research-editor { display: grid; gap: 8px; margin-top: 8px; }
 .research-editor textarea { width: 100%; }
 .research-editor input[type="checkbox"] { width: auto; margin: 0; }
+.preference-panel { padding-top: 12px; border-top: 1px solid var(--border); line-height: 1.5; }
+.preference-panel h3 { margin: 0; font-size: 1rem; }
+.preference-panel .preference-status { margin: 0; }
 .validation-plans { border-top: 1px solid var(--border); padding-top: 12px; scroll-margin-top: 18px; }
 .validation-plans h3, .validation-plans h4 { margin: 0 0 8px; }
 .validation-card, .validation-editor { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
