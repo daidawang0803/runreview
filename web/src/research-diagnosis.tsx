@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { reviewHref, type Check, type Diagnosis, type FeedbackTarget } from "./api";
 import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
-import type { SampleFocus } from "./sample-review";
 import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-plans";
 
 const statuses: Record<string, string> = {
@@ -12,8 +11,8 @@ const statuses: Record<string, string> = {
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
 
-export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSamples, pair, checks }: {
-  report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSamples: (focus: SampleFocus) => void;
+export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSampleSummary, pair, checks }: {
+  report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSampleSummary: (label: number | null) => void;
   pair: SourcePair; checks: Check[];
 }) {
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
@@ -36,11 +35,14 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       feedbackPanel.current.querySelector("textarea")?.focus();
     }
   }
-  const evidence = (id: string) => {
+  const evidence = (id: string, label: number | null = null) => {
     const fact = report.facts.find(item => item.id === id);
     if (!fact) return <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button>;
     if (fact.kind === "metric") return <button className="quiet" key={id} onClick={() => openEvidence(id)}>查看指标证据</button>;
-    return <details key={id}><summary>{id === "local-errors" ? "查看错分统计" : "查看参数对照"}</summary>
+    if (id === "local-errors" && fact.data && typeof fact.data === "object" && "sample_count" in fact.data) {
+      return <button className="quiet" key={id} onClick={() => showSampleSummary(label)}>查看错分摘要</button>;
+    }
+    return <details key={id}><summary>{id === "local-errors" ? "查看陈述统计" : "查看参数对照"}</summary>
       <pre>{JSON.stringify(fact.data, null, 2)}</pre>
     </details>;
   };
@@ -72,11 +74,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
           <div><dt>怎么判断结果</dt><dd>{item.measure}</dd></div>
         </dl>}
         <div className="inline">
-          {item.sample_label != null && item.sample_category && <button
-            onClick={() => showSamples({label: item.sample_label!, category: item.sample_category!})}>
-            {item.sample_category === "new" ? "打开该类新增错分" : "打开该类已纠正样本"}
-          </button>}
-          {item.evidence_ids.map(evidence)}
+          {item.evidence_ids.map(id => evidence(id, item.sample_label))}
           {canRevisit && <button className="quiet" onClick={() => startPlan({
             kind: "question", index: i, evidence: item.evidence_ids, controls: item.controls || "", hypothesis: "", parameter,
           })}>创建验证计划</button>}
@@ -93,7 +91,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
         <div><dt>对照和做法</dt><dd>{suggestion.control} {suggestion.procedure}</dd></div>
         <div><dt>评价指标</dt><dd>{suggestion.target_metric} · 同时核对 {suggestion.guard_metric}</dd></div>
       </dl>
-      <div className="inline">{suggestion.evidence_ids.map(evidence)}
+      <div className="inline">{suggestion.evidence_ids.map(id => evidence(id))}
         {canRevisit && <button className="quiet" onClick={() => startPlan({
           kind: "suggestion", index: i, evidence: suggestion.evidence_ids, controls: suggestion.control,
           hypothesis: suggestion.hypothesis, targetMetric: suggestion.target_metric, guardMetric: suggestion.guard_metric, parameter,

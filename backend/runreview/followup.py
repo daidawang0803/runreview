@@ -63,14 +63,14 @@ def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = (), 
             code = check.slice_key.removeprefix("label_")
             outcome = examples.get(code)
             falling = check.improvement < 0
-            group = "新增错分" if falling else "已纠正"
-            first_check = f"在逐样本错分复核中筛选 {label}，查看{group}的样本。"
+            first_check = f"核对 {label} 的召回率及其样本量。"
             goal = f"对照 {label} 的召回率、分子和分母，同时记录总体 {comparison.primary_metric}。"
             if outcome is not None:
                 refs.append("local-errors")
                 sample_label = int(code)
                 category = "new" if falling else "fixed"
                 note += f"同批样本中新增错分 {outcome['new']} 个，已纠正 {outcome['fixed']} 个。"
+                first_check = f"查看 {label} 的错分摘要，对照本轮新增和已纠正的数量。"
                 if falling and outcome["largest_new_target"]:
                     target, count = outcome["largest_new_target"]
                     destination = labels.get(f"label_{target}") or f"类别 {target}"

@@ -31,8 +31,15 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(brief).toContainText("MAIL 0/49 → 15/49");
   await expect(brief).toContainText(/模型调用\s*0/);
   await expect(page.locator("details.report-details").first()).not.toHaveAttribute("open");
-  await brief.getByRole("button", { name: "查看 P2P 错分" }).click();
-  await expect(page.getByRole("combobox", { name: "真实类别" }).locator("option:checked")).toHaveText("P2P");
+  await brief.getByRole("button", { name: "查看 P2P 错分摘要" }).click();
+  const errors = page.getByRole("region", {name: "错分摘要"});
+  await expect(errors.getByRole("combobox", { name: "真实类别" }).locator("option:checked")).toHaveText("P2P");
+  await expect(errors).toContainText("P2P 召回从 141/200 降到 67/200");
+  await expect(errors).toContainText("83 条新增错分");
+  await expect(errors).toContainText("60 条被判为 VPN-P2P");
+  await expect(errors).toContainText("23 条被判为 CHAT");
+  await expect(errors).toContainText("复核时可以先看 P2P 被判为 VPN-P2P 的这组");
+  await expect(page.getByText("查看错分清单", {exact: true})).toHaveCount(0);
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
   await brief.getByRole("button", { name: "查看下一步验证" }).click();
   await expect(diagnosis).toBeFocused();
@@ -42,9 +49,9 @@ test("public traffic demo traces a regression and lets a reader review it again 
   if (process.env.RUNREVIEW_DEMO_SCREENSHOT) {
     await diagnosis.screenshot({ path: process.env.RUNREVIEW_DEMO_SCREENSHOT, animations: "disabled" });
   }
-  await diagnosis.getByRole("button", { name: "打开该类新增错分" }).first().click();
-  await expect(page.getByLabel("真实类别")).not.toHaveValue("");
-  await expect(page.getByRole("button", {name: /^新增错分/})).toHaveAttribute("aria-pressed", "true");
+  await diagnosis.getByRole("button", { name: "查看错分摘要", exact: true }).first().click();
+  await expect(errors.getByLabel("真实类别")).not.toHaveValue("4");
+  await expect(errors).toContainText("条新增错分");
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
 
   const link = page.getByRole("link", { name: "导出 Markdown" });

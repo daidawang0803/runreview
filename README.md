@@ -2,7 +2,7 @@
 
 RunReview 是一个本地科研工作台。连接现有项目目录后，它会发现新实验，复算指标、核对论文基线的口径，并把可验证的下一步实验链接到本项目证据和论文页码。后台 Worker 负责执行和恢复，研究者可以在网页里复查每一条建议。
 
-**[打开示例报告](examples/public-traffic-class-weight/example-report.md)**　直接查看 Macro-F1 下滑、逐样本错分证据和后续单变量复跑结果。
+**[打开示例报告](examples/public-traffic-class-weight/example-report.md)**　直接查看 Macro-F1 下滑、错分去向和后续单变量复跑结果。
 
 ![加密流量复盘首屏的指标变化、错分和验证入口](examples/public-traffic-class-weight/report-preview.png)
 
@@ -17,7 +17,7 @@ docker compose up --build --wait --wait-timeout 120
 
 1. 打开 [科研工作台](http://127.0.0.1:8787/#workspace)，点「连接项目目录」，选择 `public-traffic-class-weight`。
 2. 保存 `cnn-lstm-unweighted` 为项目基线，选择 `cnn-lstm-balanced` 为本次候选，点「生成实验复盘」。
-3. 在「逐样本错分复核」点 VOIP，查看新增错分。继续到「下一步验证」，打开样本证据和复跑计划。
+3. 点「查看 P2P 错分摘要」，看召回变化和新增错分去向。用「真实类别」切换其他类别，再到「下一步验证」看复跑计划。
 
 这组实验的 Macro-F1 从 35.80% 降至 34.19%，同时 MAIL 召回从 0/49 增至 15/49。可查看[历史真实模型调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
 
@@ -64,7 +64,7 @@ Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL
 
 报告的「模型结构图」读取 `run.json` 中可选的 `architecture`（`nodes`、`edges`）。节点包含 `id`、`label`、`kind` 和可选的 `parameter_keys`，有向边包含 `source`、`target`。组件须先声明，参数差异需通过双侧证据校验，才能在图上标成待复核。导出未提供结构的实验也可以正常导入。指标总结可由模型编排经核验的要点，后端负责生成带证据出处的陈述。
 
-分类报告的「逐样本错分复核」读取两侧已保存的 `predictions.jsonl`，按样本 ID 和真实标签对齐。可以切换查看新增错分和已纠正样本，并查看哪些错误预测类别的数量净增加。公开 Digits 样例会显示核验过的数据集原图，其他数据仍可查看标签和预测。打开历史报告会从原有预测文件计算这部分，无需再次调用模型。
+分类报告的「错分摘要」将两侧的 `predictions.jsonl` 按样本 ID 和真实标签对齐，再汇总召回变化、原先判对但本轮判错的数量及其主要去向。可以用「真实类别」切换类别。打开历史报告时也会用原来的预测文件计算这段摘要。
 
 ## 跑通第一份报告
 

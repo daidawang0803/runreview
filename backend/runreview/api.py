@@ -393,8 +393,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         project_id: Key, review_id: UUID, category: Literal["new", "fixed"] = "new",
         offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=30)] = 12,
         label: Annotated[int | None, Query(ge=0)] = None,
+        summary_only: bool = False,
     ):
-        return repo.sample_review(project_id, str(review_id), category, offset, limit, label)
+        return repo.sample_review(project_id, str(review_id), category, offset, limit, label, summary_only=summary_only)
 
     @app.put(review + "/approval")
     def approval(project_id: Key, review_id: UUID, body: Approval):

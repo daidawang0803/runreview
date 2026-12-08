@@ -270,7 +270,8 @@ class Repository:
             rows = conn.scalars(select(evidence.c.fact).where(evidence.c.review_id == review_id).order_by(evidence.c.id)).all()
         return report, list(rows)
 
-    def sample_review(self, project_id: str, review_id: str, category: str, offset: int, limit: int, label: int | None = None):
+    def sample_review(self, project_id: str, review_id: str, category: str, offset: int, limit: int,
+                      label: int | None = None, *, summary_only: bool = False):
         with self.engine.connect() as conn:
             review = self.require_review(conn, project_id, review_id)
             report = conn.scalar(select(reports.c.payload).where(reports.c.review_id == review_id))
@@ -303,7 +304,7 @@ class Repository:
             } for key in ids[offset:offset + limit]]}
         try:
             result = analyze_samples(baseline.payload, candidate.payload, report, baseline.manifest, candidate.manifest,
-                                     category=category, offset=offset, limit=limit, label=label)
+                                     category=category, offset=offset, limit=limit, label=label, summary_only=summary_only)
         except ValueError:
             return {"status": "invalid_predictions"}
         return result | {"sources": [{"run_id": row.manifest["run_id"], "sha256": row.sha256} for row in (baseline, candidate)]}

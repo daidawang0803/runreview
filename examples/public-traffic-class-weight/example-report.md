@@ -1,6 +1,6 @@
 # CNN-LSTM 类别加权复盘
 
-**Macro-F1 从 35.80% 降至 34.19%。** 在同一组 3,826 个加密流量样本上，MAIL 的召回升幅最大，P2P 的召回降幅最大。下面可以直接核对两次运行、单条预测和后续实验结果。
+**Macro-F1 从 35.80% 降至 34.19%。** 在同一组 3,826 个加密流量样本上，MAIL 的召回升幅最大，P2P 的召回降幅最大。下面可以直接核对两次运行、错分去向和后续实验结果。
 
 [查看错分证据](#错分证据) · [查看验证计划与结果](#验证计划与结果) · [数据来源](papers/README.md)
 
@@ -14,11 +14,9 @@
 
 ## 错分证据
 
-逐样本对齐后，83 条原本判对的 P2P 样本在加权后判错，另有 9 条原本判错的 P2P 样本被纠正，所以净少判对 74 条。83 条新增错分中，60 条被判成 VPN-P2P，23 条被判成 CHAT。
+P2P 召回从 **141/200 降到 67/200**。加权后有 **83 条新增错分**，其中 **60 条被判为 VPN-P2P**，23 条被判为 CHAT。复核时可以先看 P2P 被判为 VPN-P2P 的这组。[基线预测](experiments/cnn-lstm-unweighted/predictions.jsonl) · [候选预测](experiments/cnn-lstm-balanced/predictions.jsonl)
 
-- 样本 **17858** 的真实标签为 P2P。基线预测为 P2P，候选预测为 VPN-P2P。[基线预测](experiments/cnn-lstm-unweighted/predictions.jsonl#L3650) · [候选预测](experiments/cnn-lstm-balanced/predictions.jsonl#L3650)
-- 样本 **17914** 的真实标签为 P2P。基线预测为 P2P，候选预测为 CHAT。[基线预测](experiments/cnn-lstm-unweighted/predictions.jsonl#L3662) · [候选预测](experiments/cnn-lstm-balanced/predictions.jsonl#L3662)
-- VPN-CHAT 有 27 条新增错分、11 条被纠正。27 条新增错分中有 22 条被判为 CHAT，例如样本 **5481**。[基线预测](experiments/cnn-lstm-unweighted/predictions.jsonl#L1095) · [候选预测](experiments/cnn-lstm-balanced/predictions.jsonl#L1095)
+VPN-CHAT 有 27 条新增错分、11 条被纠正。新增错分中有 22 条被判为 CHAT。
 
 这些错分指出了值得复核的类别。论文调查未找到足以解释这些变化的原文依据。[历史模型调查](recorded-review.md)
 
@@ -31,4 +29,4 @@
 - **实际结果** VPN-CHAT 从 33/239 升至 38/239，Macro-F1 从 34.19% 升至 34.79%，MAIL 从 15/49 降至 0/49。
 - **判读** 本轮未支持假设。MAIL 未达到预设条件。这是已观察过的固定划分上的一次复跑。[复跑方式和记录](../../docs/RESEARCH.md)
 
-本页是公开样例的只读报告。初始对照的两份预测文件随仓库提供；本地工作台可筛选完整错分清单和打开指标出处。
+本页是公开样例的只读报告。两份预测文件随仓库提供。本地工作台可切换真实类别并查看指标出处。

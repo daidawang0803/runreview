@@ -64,10 +64,10 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
   await expect(page.getByRole("region", { name: "复盘摘要" }).getByRole("heading", {name: /Macro-F1/}))
     .toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "待验证问题" })).toBeVisible();
-  const changed = page.getByRole("region", { name: "类别召回变化" });
-  await changed.getByRole("button", { name: /^类别 1 / }).click();
-  await expect(page.getByLabel("真实类别")).toHaveValue("1");
-  await expect(page.getByText(/类别 1 · 46 个样本/)).toBeVisible();
+  const errors = page.getByRole("region", { name: "错分摘要" });
+  await errors.getByLabel("真实类别").selectOption("1");
+  await expect(errors.getByLabel("真实类别")).toHaveValue("1");
+  await expect(errors).toContainText(/召回从 \d+\/46 降到 \d+\/46/);
   await expect(page.getByRole("region", { name: "复盘摘要" })).toContainText("forest-full");
   await expect(page.getByRole("region", { name: "复盘摘要" })).toContainText("forest-leaf5");
   await page.getByRole("link", { name: "科研工作台" }).click();

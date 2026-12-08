@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, exampleReportHref, json, reviewHref, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
 import { EvaluationPage } from "./evaluation-page";
 import { ArchitectureSection, MetricSummary } from "./report-sections";
-import { SampleReviewSection, type SampleFocus } from "./sample-review";
+import { SampleReviewSection } from "./sample-review";
 import { ResearchWorkspace } from "./research-workspace";
 import { MetricDefinitions, PaperComparisons } from "./research-metrics";
 import { ResearchDiagnosis } from "./research-diagnosis";
@@ -312,7 +312,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Evidence | null>(null);
-  const [sampleFocus, setSampleFocus] = useState<SampleFocus>();
+  const [sampleLabel, setSampleLabel] = useState<number | null>();
   const [revision, setRevision] = useState(0);
   const [approving, setApproving] = useState(false);
   const [ruleVersion, setRuleVersion] = useState<Rules | null>(null);
@@ -358,8 +358,8 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
     finally { setApproving(false); }
   }
 
-  function showSamples(focus: SampleFocus) {
-    setSampleFocus(focus);
+  function showSampleSummary(label: number | null) {
+    setSampleLabel(label);
     goToReportSection("sample-review");
   }
 
@@ -373,6 +373,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
   const worst = recallChanges.find(check => Number(check.delta_display) < 0);
   const best = recallChanges.filter(check => Number(check.delta_display) > 0).at(-1);
   const sampleCheck = worst || best;
+  const summaryLabel = sampleCheck?.slice_key ? Number(sampleCheck.slice_key.slice(6)) : null;
   const showSampleSection = report && (!comparable || report.checks.some(check =>
     ["accuracy", "macro_f1", "recall", "faithfulness", "hallucination_rate"].includes(check.metric)));
   return <>
@@ -391,9 +392,8 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
             {best && <span><strong>召回升幅最大</strong> {recallChange(best)}</span>}
           </p>}
           {(sampleCheck || report?.research_diagnosis || primary) && <div className="inline">
-            {sampleCheck && <button className="primary" onClick={() =>
-              showSamples({ label: Number(sampleCheck.slice_key!.slice(6)), category: worst ? "new" : "fixed" })}>
-              查看 {sampleCheck.slice_label || sampleCheck.slice_key} {worst ? "错分" : "纠正样本"}
+            {sampleCheck && <button className="primary" onClick={() => showSampleSummary(summaryLabel)}>
+              查看 {sampleCheck.slice_label || sampleCheck.slice_key} 错分摘要
             </button>}
             {report?.research_diagnosis && <button onClick={() => goToReportSection("next-verification")}>查看下一步验证</button>}
             {primary && !sampleCheck && <button onClick={() => openEvidence(primary.evidence_id)}>查看主指标证据</button>}
@@ -412,11 +412,12 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
       </section>
       <div className="flow">
           {showSampleSection && <div className="panel">
-            <SampleReviewSection path={path} checks={report.checks} focus={sampleFocus} />
+            <SampleReviewSection path={path} label={sampleLabel === undefined ? summaryLabel : sampleLabel}
+              selectLabel={setSampleLabel} />
           </div>}
           {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
             pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
-            showSamples={showSamples} />}
+            showSampleSummary={showSampleSummary} />}
           {report && <details className="panel report-details listing">
             <summary>指标与证据</summary>
             {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围，详情见「规则检查与调查记录」。</p> :

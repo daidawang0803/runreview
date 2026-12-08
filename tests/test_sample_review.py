@@ -25,6 +25,18 @@ def test_paired_errors_split_change_of_correctness_from_increased_confusion():
     fixed = analyze_samples(baseline, candidate, report, run, run, category="fixed", offset=0, limit=12)
     assert [item["sample_id"] for item in fixed["items"]] == ["zero"]
 
+    named_run = run | {"label_names": {"label_5": "P2P", "label_9": "VPN-P2P"}}
+    brief = analyze_samples(baseline, candidate, report, named_run, named_run,
+                            category="new", offset=0, limit=1, summary_only=True)
+    assert (brief["baseline_correct"], brief["candidate_correct"], brief["sample_count"]) == (2, 1, 4)
+    assert brief["destinations"] == [{"id": 9, "label": "VPN-P2P", "count": 2}]
+    assert "items" not in brief
+    filtered = analyze_samples(baseline, candidate, report, named_run, named_run,
+                                category="new", offset=0, limit=1, label=5, summary_only=True)
+    assert (filtered["baseline_correct"], filtered["candidate_correct"], filtered["sample_count"]) == (1, 0, 1)
+    assert filtered["destinations"] == [{"id": 9, "label": "VPN-P2P", "count": 1}]
+    assert filtered["classes"] == brief["classes"]
+
 
 def test_mismatched_labels_are_rejected_and_public_digits_pixels_are_exact():
     baseline, candidate = payload(("same", 1, 1)), payload(("same", 2, 1))
