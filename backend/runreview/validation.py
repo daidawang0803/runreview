@@ -25,7 +25,7 @@ class MetricRef(Contract):
 
 
 class PlanInput(Contract):
-    source_kind: Literal["suggestion", "question"]
+    source_kind: Literal["suggestion", "question", "method_trial"]
     source_index: Annotated[int, Field(ge=0, le=1)]
     baseline_id: UUID
     hypothesis: Description
@@ -94,8 +94,12 @@ class ValidationPlans:
             baseline_id = str(body.baseline_id)
             if conn.scalar(select(runs.c.id).where(runs.c.id == baseline_id, runs.c.project_id == project_id)) is None:
                 raise Problem(422, "PLAN_BASELINE_MISMATCH", "请选择当前项目里的验证基线。")
-            field = "suggestions" if body.source_kind == "suggestion" else "pending_questions"
-            entries = report["research_diagnosis"].get(field, [])
+            diagnosis = report["research_diagnosis"]
+            if body.source_kind == "method_trial":
+                entries = [diagnosis["method_trial"]] if diagnosis.get("method_trial") else []
+            else:
+                field = "suggestions" if body.source_kind == "suggestion" else "pending_questions"
+                entries = diagnosis.get(field, [])
             if body.source_index >= len(entries):
                 raise Problem(422, "PLAN_SOURCE_MISSING", "来源建议已不可用。")
             item = entries[body.source_index]

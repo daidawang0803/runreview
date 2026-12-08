@@ -27,6 +27,10 @@ export type PaperBaseline = { id: string; title: string; method: string; paper: 
   reference_delta: string | null; delta_unit: string | null; status: string; reason: string; notes: string; file_hash?: string };
 type PaperCitation = { title: string; path: string; page: number; section: string; file_hash: string };
 export type FeedbackTarget = { kind: "suggestion" | "question"; index: number };
+type ResearchSuggestion = { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
+  hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;
+  paper_method?: string; parameter?: string; target_slice_key?: string | null; reference_needs_run?: boolean;
+  citation: PaperCitation; paper_support_checked?: boolean };
 export type Diagnosis = {
   status: string; reason: string; trace: string[]; model: string | null; prompt_version: string;
   prompt_hash?: string; reason_code?: string;
@@ -41,10 +45,8 @@ export type Diagnosis = {
   pending_questions?: { question: string; first_check?: string; variable?: string; controls?: string; measure?: string;
     repeat_parameter?: string | null; direction?: "improve" | "decline" | "different";
     sample_label?: number | null; sample_category?: "new" | "fixed" | null; evidence_ids: string[] }[];
-  suggestions: { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
-    hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;
-    paper_method?: string; parameter?: string; target_slice_key?: string | null; reference_needs_run?: boolean;
-    citation: PaperCitation; paper_support_checked?: boolean }[];
+  suggestions: ResearchSuggestion[];
+  method_trial?: ResearchSuggestion;
 };
 export type Finding = { finding_code: string; origin: string; message: string; evidence_ids: string[] };
 export type ModelNode = {

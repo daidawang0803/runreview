@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, json, reviewHref, type Check, type Run } from "./api";
 
 export type PlanOrigin = {
-  kind: "suggestion" | "question"; index: number; hypothesis: string; controls: string; procedure: string;
+  kind: "suggestion" | "question" | "method_trial"; index: number; hypothesis: string; controls: string; procedure: string;
   evidence: string[]; targetMetric?: string; targetSlice?: string | null; guardMetric?: string; parameter?: string;
   direction: "improve" | "decline" | "different";
   referenceNeedsRun?: boolean;
@@ -38,7 +38,7 @@ function judgeDraft(draft: PlanOrigin, target?: Check, guard?: Check, extra?: Ch
   const outcome = {improve: "优于基线", decline: "比基线更差", different: "重现观察到的变化"}[draft.direction];
   const measure = `${metricName(target)}${outcome}`;
   const guards = [guard, extra].filter((item): item is Check => !!item).map(metricName).join("、");
-  return draft.kind === "suggestion" ? `验证集上${measure}，同时${guards}至少维持基线水平。` :
+  return draft.kind !== "question" ? `验证集上${measure}，同时${guards}至少维持基线水平。` :
     `验证集上检查${measure}这一现象能否复现，同时记录${guards}的变化。`;
 }
 

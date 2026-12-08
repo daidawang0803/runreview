@@ -142,6 +142,15 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
         assert saved_plan["attempts"][0]["can_decide"]
         assert client.get(source).json()["report"] == original
 
+        trial = {"variable": "单独验证训练集重采样", "evidence_ids": original["research_diagnosis"]["pending_questions"][0]["evidence_ids"]}
+        fixture_report = original | {"research_diagnosis": original["research_diagnosis"] | {"method_trial": trial}}
+        with repo.engine.begin() as conn:
+            conn.execute(reports.update().where(reports.c.review_id == source_id).values(payload=fixture_report))
+        from_trial = client.post(endpoint, json=sampling_plan | {"source_kind": "method_trial"})
+        assert from_trial.is_success, from_trial.text
+        trial_plan = next(item for item in client.get(endpoint).json() if item["id"] == from_trial.json()["plan_id"])
+        assert trial_plan["spec"]["source_text"] == trial["variable"]
+
 
 def test_duplicate_upload_and_concurrent_submission(application):
     repo, project_id = application

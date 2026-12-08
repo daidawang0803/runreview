@@ -6,7 +6,7 @@ import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-
 
 const statuses: Record<string, string> = {
   recommended: "有论文依据", insufficient_evidence: "先看实验线索", model_unavailable: "模型核验未完成",
-  scope_unverified: "评估口径待核实", local_review: "先复核已有结果",
+  scope_unverified: "评估口径待核实", local_review: "先复核已有结果", literature_trial: "适用性待确认",
 };
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
@@ -22,12 +22,13 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
   const changedKeys = config && typeof config === "object" ? Object.keys(config) : [];
   const parameter = changedKeys.length === 1 ? changedKeys[0] : undefined;
   const reviewPath = base + "/reviews/" + reviewId;
-  const [suggestion] = report.suggestions;
+  const suggestion = report.suggestions[0] ?? report.method_trial;
+  const isMethodTrial = suggestion === report.method_trial && !!suggestion;
   const questions = report.pending_questions || [];
   const issue = questions[0];
   const issueCheck = issue && checks.find(check => check.evidence_id === issue.evidence_ids[0]);
   const draft: PlanOrigin | null = suggestion ? {
-    kind: "suggestion", index: 0, evidence: suggestion.evidence_ids, controls: suggestion.control,
+    kind: isMethodTrial ? "method_trial" : "suggestion", index: 0, evidence: suggestion.evidence_ids, controls: suggestion.control,
     hypothesis: suggestion.hypothesis, procedure: suggestion.procedure, targetMetric: suggestion.target_metric,
     targetSlice: suggestion.target_slice_key, guardMetric: suggestion.guard_metric, parameter: suggestion.parameter || parameter,
     direction: "improve", referenceNeedsRun: suggestion.reference_needs_run,
@@ -81,8 +82,8 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       </a>
       <details><summary>查看引用原文</summary><blockquote>{suggestion.quote}</blockquote></details>
       <div className="inline">{suggestion.evidence_ids.map(id => evidence(id))}
-        {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: 0 })}>反馈这条建议</button>}
-        <SaveToWiki review={reviewPath} index={0} />
+        {canRevisit && !isMethodTrial && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: 0 })}>反馈这条建议</button>}
+        {!isMethodTrial && <SaveToWiki review={reviewPath} index={0} />}
       </div>
     </article>}
     {!suggestion && issue && <section aria-label="优先复核">
