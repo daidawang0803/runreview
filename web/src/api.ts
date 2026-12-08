@@ -12,6 +12,7 @@ export type Check = {
   evidence_id: string; metric: string; slice_key: string | null; status: string;
   slice_label?: string | null;
   baseline: string | null; candidate: string | null; delta_display: string | null; delta_unit: string;
+  improvement?: string | null;
   baseline_count: number | null; candidate_count: number | null;
   baseline_support: number | null; candidate_support: number | null;
   support_status: string | null; threshold: string | null;
@@ -38,9 +39,11 @@ export type Diagnosis = {
   facts: { id: string; kind: string; data: unknown }[];
   excerpts: (PaperCitation & { id: string; body: string })[];
   pending_questions?: { question: string; first_check?: string; variable?: string; controls?: string; measure?: string;
+    repeat_parameter?: string | null; direction?: "improve" | "decline" | "different";
     sample_label?: number | null; sample_category?: "new" | "fixed" | null; evidence_ids: string[] }[];
   suggestions: { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
     hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;
+    paper_method?: string; parameter?: string; target_slice_key?: string | null; reference_needs_run?: boolean;
     citation: PaperCitation; paper_support_checked?: boolean }[];
 };
 export type Finding = { finding_code: string; origin: string; message: string; evidence_ids: string[] };

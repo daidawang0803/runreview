@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from openai import APIError
-from sqlalchemy import and_, func, literal_column, or_, select
+from sqlalchemy import and_, case, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from .contracts import digest
@@ -144,12 +144,29 @@ class PaperIndex:
                         paper_chunks.c.project_id == self.project_id, paper_chunks.c.id == item.id
                     ).values(embedding=vector, embedding_model=self.embedding_model))
 
-    def search(self, query: str, limit: int = 5) -> list[dict]:
+    def search(self, query: str, limit: int = 5, *, method_phrases: tuple[str, ...] = ()) -> list[dict]:
         if not self._records:
             return []
         words = tokens(query)[:18]
         columns = [paper_chunks.c.id, paper_chunks.c.path, paper_chunks.c.file_hash, paper_chunks.c.title,
                    paper_chunks.c.page, paper_chunks.c.section, paper_chunks.c.body]
+        if method_phrases:
+            body = func.lower(paper_chunks.c.body)
+            matches = [body.contains(phrase, autoescape=True) for phrase in method_phrases]
+            score = sum(case((match, 2 ** (len(matches) - order - 1)), else_=0) for order, match in enumerate(matches))
+            with self.engine.connect() as conn:
+                rows = conn.execute(select(*columns).where(self._scope(), or_(*matches)).order_by(
+                    score.desc(), paper_chunks.c.path, paper_chunks.c.page, paper_chunks.c.id).limit(24)).mappings().all()
+            seen = set()
+            chosen = []
+            for row in rows:
+                position = (row["path"], row["page"])
+                if position not in seen:
+                    chosen.append(dict(row))
+                    seen.add(position)
+                if len(chosen) >= limit:
+                    break
+            return chosen
         vector = None
         if self.client is not None and query.strip():
             try:

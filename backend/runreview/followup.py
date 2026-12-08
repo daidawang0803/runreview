@@ -21,8 +21,8 @@ def priority_slices(comparison: ComparisonResult, focus: Sequence[str] = ()) -> 
     slices = {check.slice_key: check for check in reversed(comparison.checks)
               if check.slice_key and check.improvement and check.reason is None}
     return sorted(slices.values(), key=lambda check: (
-        check.evidence_id not in focus, check.improvement > 0, check.support_status == "low_support", check.status != "triggered",
-        -abs((check.candidate_count or 0) - (check.baseline_count or 0)), -abs(check.improvement),
+        check.evidence_id not in focus, check.improvement > 0, check.support_status == "low_support",
+        -abs((check.candidate_count or 0) - (check.baseline_count or 0)), -abs(check.improvement), check.status != "triggered",
     ))[:2]
 
 
@@ -87,5 +87,7 @@ def pending_questions(comparison: ComparisonResult, facts: Sequence[dict] = (), 
             "question": note + support_note, "first_check": first_check, "variable": variable,
             "controls": controls, "measure": goal, "sample_label": sample_label, "sample_category": category,
             "evidence_ids": refs,
+            "repeat_parameter": next(iter(changes)) if len(changes) == 1 and not saved_outputs_only else None,
+            "direction": "improve" if (check.improvement or 0) > 0 else "decline" if (check.improvement or 0) < 0 else "different",
         })
     return questions

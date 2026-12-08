@@ -380,7 +380,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post(plan_route + "/{plan_id}/attempts", status_code=202)
     def attach_validation_run(project_id: Key, review_id: UUID, plan_id: UUID, body: AttemptInput):
-        return {"review_id": validation.attach(project_id, str(review_id), str(plan_id), str(body.candidate_id))}
+        baseline = str(body.baseline_id) if body.baseline_id else None
+        return {"review_id": validation.attach(project_id, str(review_id), str(plan_id), str(body.candidate_id), baseline)}
 
     @app.put(plan_route + "/{plan_id}/attempts/{candidate_id}/verdict", status_code=204)
     def assess_validation(project_id: Key, review_id: UUID, plan_id: UUID, candidate_id: UUID, body: VerdictInput):

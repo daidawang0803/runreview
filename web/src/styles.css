@@ -79,6 +79,9 @@ small { font-size: .8rem; color: var(--muted); }
 .validation-plans { border-top: 1px solid var(--border); padding-top: 12px; scroll-margin-top: 18px; }
 .validation-plans h3, .validation-plans h4 { margin: 0 0 8px; }
 .validation-card, .validation-editor { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
+.validation-draft { background: var(--paper); }
+.validation-draft dd { line-height: 1.55; }
+.validation-draft > button { margin-top: 8px; }
 .validation-card dl { margin: 8px 0; display: grid; gap: 6px; }
 .validation-card dt { font-weight: 600; }
 .validation-card dd { margin: 0; }

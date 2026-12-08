@@ -7,7 +7,9 @@ from runreview.comparison import compare
 from runreview.contracts import AnswerSample, Prediction, answer_measurements, classification_measurements, read_package, split_fingerprint
 from runreview.export import write_classification_run
 from runreview.reporting import build_report
-from runreview.research_agent import ClaimReview, pending_questions, verified_suggestions
+from runreview.research_agent import (
+    ClaimReview, Draft, numbered_passages, pending_questions, sampling_trial, validate_proposals, verified_suggestions,
+)
 from runreview.sample_review import analyze_samples
 from runreview.workspaces import init_workspace
 from test_comparison import REGISTRY, make_run, rule_set
@@ -120,5 +122,27 @@ def test_export_and_paired_review_cover_unmonitored_labels(tmp_path):
     assert actions[0]["sample_label"] == 1 and actions[0]["sample_category"] == "new"
     assert {"local-config", "local-errors", classes["Mail"].evidence_id} <= set(actions[0]["evidence_ids"])
     assert "class_weight" in actions[0]["variable"] and "验证集" in actions[0]["controls"]
+    assert actions[0]["repeat_parameter"] == "class_weight" and actions[0]["direction"] == "decline"
     allow = ClaimReview.model_validate({"verdicts": [{"supports_explanation": True, "conforms_to_protocol": True}]})
     assert verified_suggestions([proposal], allow, summary)[0]["observation"] == "Mail 召回率 2/2 → 1/2。"
+
+    method = "SMOTE-ENN was applied to improve class balance in the training dataset."
+    papers = numbered_passages([{"id": "excerpt", "title": "Example", "path": "papers/example.pdf", "page": 7,
+                                "section": "Methods", "file_hash": "hash", "body": "The dataset has uneven class sizes. " + method}])
+    draft = Draft.model_validate({"suggestions": [{
+        "paper_number": 1, "sentence_number": 2, "paper_method": "训练集使用重采样。",
+        "transferable_if": "特征表示允许插值和邻域比较。", "hypothesis": "训练集重采样能否改善 Mail 的召回。",
+        "parameter": "sampling_strategy", "variable": "单独对照训练集重采样",
+        "procedure": "采样策略从默认改为 SMOTE-ENN，只在训练集应用。",
+    }]})
+    overall = next(check for check in summary.checks if not check.slice_key)
+    trial = sampling_trial(papers, classes["Mail"], (baseline, candidate))
+    assert trial.suggestions[0].parameter == "sampling_strategy"
+    assert trial.suggestions[0].sentence_number == 2
+    assert sampling_trial(papers, classes["VoIP"], (baseline, candidate)) is None
+    grounded, = validate_proposals(draft, papers, classes["Mail"], overall)
+    assert grounded["quote"] == method and grounded["citation"]["page"] == 7
+    assert grounded["evidence_ids"] == [classes["Mail"].evidence_id] and grounded["target_slice_key"] == "label_1"
+    draft.suggestions[0].sentence_number = 3
+    with pytest.raises(ValueError, match="原文句子编号不存在"):
+        validate_proposals(draft, papers, classes["Mail"], overall)

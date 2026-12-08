@@ -5,7 +5,7 @@ import { SaveToWiki } from "./research-context";
 import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-plans";
 
 const statuses: Record<string, string> = {
-  recommended: "原文支持待验证方法", insufficient_evidence: "证据不足", model_unavailable: "模型核验未完成",
+  recommended: "有论文依据", insufficient_evidence: "先看实验线索", model_unavailable: "模型核验未完成",
   scope_unverified: "评估口径待核实", local_review: "先复核已有结果",
 };
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
@@ -16,17 +16,27 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
   pair: SourcePair; checks: Check[];
 }) {
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
-  const [plan, setPlan] = useState<PlanOrigin | null>(null);
   const feedbackPanel = useRef<HTMLDetailsElement>(null);
   const canRevisit = report.status !== "scope_unverified";
   const config = report.facts.find(item => item.id === "local-config")?.data;
   const changedKeys = config && typeof config === "object" ? Object.keys(config) : [];
   const parameter = changedKeys.length === 1 ? changedKeys[0] : undefined;
   const reviewPath = base + "/reviews/" + reviewId;
-  function startPlan(origin: PlanOrigin) {
-    setPlan(origin);
-    document.getElementById("validation-plans")?.scrollIntoView({block: "start"});
-  }
+  const [suggestion] = report.suggestions;
+  const questions = report.pending_questions || [];
+  const issue = questions[0];
+  const issueCheck = issue && checks.find(check => check.evidence_id === issue.evidence_ids[0]);
+  const draft: PlanOrigin | null = suggestion ? {
+    kind: "suggestion", index: 0, evidence: suggestion.evidence_ids, controls: suggestion.control,
+    hypothesis: suggestion.hypothesis, procedure: suggestion.procedure, targetMetric: suggestion.target_metric,
+    targetSlice: suggestion.target_slice_key, guardMetric: suggestion.guard_metric, parameter: suggestion.parameter || parameter,
+    direction: "improve", referenceNeedsRun: suggestion.reference_needs_run,
+  } : report.status !== "local_review" && issue && (issue.repeat_parameter || parameter) ? {
+    kind: "question", index: 0, evidence: issue.evidence_ids, controls: issue.controls || "",
+    hypothesis: "在相同条件下复跑，这次观察到的指标变化仍会出现。",
+    procedure: issue.variable || "", parameter: issue.repeat_parameter || parameter,
+    direction: issue.direction || (Number(issueCheck?.improvement) < 0 ? "decline" : "different"),
+  } : null;
   function selectTarget(next: FeedbackTarget) {
     setTarget(next);
     if (feedbackPanel.current) {
@@ -46,9 +56,45 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <pre>{JSON.stringify(fact.data, null, 2)}</pre>
     </details>;
   };
+  const showQuestion = (item: typeof issue, index: number) => <li className="research-proposal" key={index}>
+    <p>{item.question}</p>
+    {item.first_check && <p>{item.first_check}</p>}
+    {report.status === "local_review" && <p>{item.variable}</p>}
+    <div className="inline">
+      {item.evidence_ids.map(id => evidence(id, item.sample_label))}
+      {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "question", index })}>反馈这条问题</button>}
+    </div>
+  </li>;
   return <section id="next-verification" tabIndex={-1} className="panel research-section research-diagnosis" aria-label="研究诊断">
     <div className="panel-title"><h2>下一步验证</h2><span className="badge">{statuses[report.status] || report.status}</span></div>
-    {report.reason && <p>{report.reason}</p>}
+    {report.reason && <p>{report.reason.startsWith("原文可定位") ?
+      `检索到 ${report.excerpts.length} 段论文片段，草案未通过引文或实验方案核验。` : report.reason}</p>}
+    {suggestion && <article className="research-proposal">
+      <h3>{suggestion.variable}</h3>
+      <dl>
+        <div><dt>为什么查这一项</dt><dd>{suggestion.observation}</dd></div>
+        {suggestion.paper_method && <div><dt>论文怎么做</dt><dd>{suggestion.paper_method}</dd></div>}
+        <div><dt>用到本项目的条件</dt><dd>{suggestion.transferable_if}</dd></div>
+      </dl>
+      <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
+        {suggestion.citation.title} · 第 {suggestion.citation.page} 页
+      </a>
+      <details><summary>查看引用原文</summary><blockquote>{suggestion.quote}</blockquote></details>
+      <div className="inline">{suggestion.evidence_ids.map(id => evidence(id))}
+        {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: 0 })}>反馈这条建议</button>}
+        <SaveToWiki review={reviewPath} index={0} />
+      </div>
+    </article>}
+    {!suggestion && issue && <section aria-label="优先复核">
+      <h3>优先复核</h3>
+      <ul className="findings">{showQuestion(issue, 0)}</ul>
+    </section>}
+    {canRevisit && <ValidationPlans key={reviewId} path={reviewPath + "/validation-plans"} base={base}
+      pair={pair} checks={checks} draft={draft} />}
+    {(suggestion ? questions.length > 0 : questions.length > 1) && <details>
+      <summary>{suggestion ? "查看现有结果的复核线索" : "查看其他复核线索"}</summary>
+      <ul className="findings">{questions.map((item, i) => (suggestion || i > 0) && showQuestion(item, i))}</ul>
+    </details>}
     {(report.feedback || report.preference_usage) &&
       <section className="research-feedback" aria-label="反馈与偏好使用">
         <h3>反馈与偏好使用</h3>
@@ -64,49 +110,6 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
         {report.preference_usage && !report.preference_usage.applied && !report.preference_usage.supplied_to.length &&
           <p>已读取跨项目偏好，本次使用本地复核流程。</p>}
       </section>}
-    {!!report.pending_questions?.length && <section aria-label="待验证问题">
-      <h3>待验证问题</h3>
-      <ul className="findings">{report.pending_questions.map((item, i) => <li className="research-proposal" key={item.evidence_ids.join()}>
-        <p>{item.question}</p>
-        {item.first_check && <dl>
-          <div><dt>优先检查</dt><dd>{item.first_check}</dd></div>
-          <div><dt>{report.status === "local_review" ? "本轮怎么查" : "下一轮怎么跑"}</dt><dd>{item.variable} {item.controls}</dd></div>
-          <div><dt>怎么判断结果</dt><dd>{item.measure}</dd></div>
-        </dl>}
-        <div className="inline">
-          {item.evidence_ids.map(id => evidence(id, item.sample_label))}
-          {canRevisit && <button className="quiet" onClick={() => startPlan({
-            kind: "question", index: i, evidence: item.evidence_ids, controls: item.controls || "", hypothesis: "", parameter,
-          })}>创建验证计划</button>}
-          {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "question", index: i })}>反馈这条问题</button>}
-        </div>
-      </li>)}</ul>
-    </section>}
-    {report.suggestions.map((suggestion, i) => <article className="research-proposal" key={i}>
-      <h3>{suggestion.variable}</h3>
-      <dl>
-        <div><dt>当前实验发现</dt><dd>{suggestion.observation}</dd></div>
-        <div><dt>迁移条件</dt><dd>{suggestion.transferable_if}</dd></div>
-        <div><dt>待验证假设</dt><dd>{suggestion.hypothesis}</dd></div>
-        <div><dt>对照和做法</dt><dd>{suggestion.control} {suggestion.procedure}</dd></div>
-        <div><dt>评价指标</dt><dd>{suggestion.target_metric} · 同时核对 {suggestion.guard_metric}</dd></div>
-      </dl>
-      <div className="inline">{suggestion.evidence_ids.map(id => evidence(id))}
-        {canRevisit && <button className="quiet" onClick={() => startPlan({
-          kind: "suggestion", index: i, evidence: suggestion.evidence_ids, controls: suggestion.control,
-          hypothesis: suggestion.hypothesis, targetMetric: suggestion.target_metric, guardMetric: suggestion.guard_metric, parameter,
-        })}>创建验证计划</button>}
-        {canRevisit && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: i })}>反馈这条建议</button>}
-      </div>
-      <blockquote>{suggestion.quote}</blockquote>
-      {suggestion.paper_support_checked && <p className="muted">已复核原文能否支撑这条研究线索。对本项目的影响需要按对照实验验证。</p>}
-      <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
-        {suggestion.citation.title} · 第 {suggestion.citation.page} 页 {suggestion.citation.section}
-      </a>
-      <SaveToWiki review={base + "/reviews/" + reviewId} index={i} />
-    </article>)}
-    {canRevisit && <ValidationPlans path={reviewPath + "/validation-plans"} base={base} pair={pair} checks={checks} origin={plan}
-      clearOrigin={() => setPlan(null)} />}
     {canRevisit && <ReportFeedback path={reviewPath} base={base} panel={feedbackPanel} target={target}
       clearTarget={() => setTarget(null)} />}
     {report.excerpts.length > 0 && <details>

@@ -119,6 +119,27 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
             assertion = {"verdict": "unsupported", "notes": "本测试数据的目标召回没有变化。"}
             put = client.put(f"{attempts}/{candidate_id}/verdict", json=assertion)
             assert put.status_code == (204 if comparable else 422), put.text
+
+        sampling_plan = plan | {"parameter": "sampling_strategy", "procedure": "在训练集上比较默认和重采样。"}
+        saved = client.post(endpoint, json=sampling_plan)
+        assert saved.is_success, saved.text
+        sampling_attempts = f"{endpoint}/{saved.json()['plan_id']}/attempts"
+        reference_id, _ = repo.store_run(project_id, run.model_copy(update={
+            "run_id": "sampling-reference", "params": run.params | {"sampling_strategy": "none"},
+        }), blob)
+        sampling_id, _ = repo.store_run(project_id, run.model_copy(update={
+            "run_id": "sampling-candidate", "params": run.params | {"sampling_strategy": "smote-enn"},
+        }), blob)
+        payload = {"candidate_id": sampling_id, "baseline_id": reference_id}
+        attached = client.post(sampling_attempts, json=payload)
+        assert attached.status_code == 202, attached.text
+        assert client.post(sampling_attempts, json=payload).json() == attached.json()
+        assert client.post(sampling_attempts, json=payload | {"baseline_id": base_id}).status_code == 409
+        assert Worker(repo).run_one()
+        saved_plan = next(item for item in client.get(endpoint).json() if item["id"] == saved.json()["plan_id"])
+        assert saved_plan["spec"]["procedure"] == sampling_plan["procedure"]
+        assert saved_plan["attempts"][0]["baseline_run"] == "sampling-reference"
+        assert saved_plan["attempts"][0]["can_decide"]
         assert client.get(source).json()["report"] == original
 
 

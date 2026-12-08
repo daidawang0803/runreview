@@ -43,14 +43,18 @@ test("public traffic demo traces a regression and lets a reader review it again 
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
   await brief.getByRole("button", { name: "查看下一步验证" }).click();
   await expect(diagnosis).toBeFocused();
-  await expect(diagnosis.getByRole("heading", { name: "待验证问题" })).toBeVisible({timeout: 20_000});
-  await expect(diagnosis.getByText(/class_weight/).first()).toBeVisible();
-  await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
+  const focus = diagnosis.getByRole("region", { name: "优先复核" });
+  await expect(focus.getByRole("heading", { name: "优先复核" })).toBeVisible({timeout: 20_000});
+  const planSection = diagnosis.getByRole("region", {name: "验证计划"});
+  await expect(planSection.getByRole("heading", { name: "验证草案" })).toBeVisible();
+  await expect(planSection.getByText(/class_weight/).first()).toBeVisible();
+  await expect(planSection.getByText("怎么判读")).toBeVisible();
   if (process.env.RUNREVIEW_DEMO_SCREENSHOT) {
     await diagnosis.screenshot({ path: process.env.RUNREVIEW_DEMO_SCREENSHOT, animations: "disabled" });
   }
-  await diagnosis.getByRole("button", { name: "查看错分摘要", exact: true }).first().click();
-  await expect(errors.getByLabel("真实类别")).not.toHaveValue("4");
+  await focus.getByRole("button", { name: "查看错分摘要", exact: true }).click();
+  const reviewedClass = (await errors.getByLabel("真实类别").locator("option:checked").textContent())!.trim();
+  await expect(focus).toContainText(`${reviewedClass} 召回率`);
   await expect(errors).toContainText("条新增错分");
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
 
@@ -63,13 +67,14 @@ test("public traffic demo traces a regression and lets a reader review it again 
   expect(markdown).toContain("538/565");
   expect(markdown).toContain("cnn-lstm-unweighted/predictions.jsonl");
 
-  await diagnosis.getByRole("button", {name: "创建验证计划"}).first().click();
-  const planSection = diagnosis.getByRole("region", {name: "验证计划"});
-  await planSection.getByLabel("要验证的假设").fill("降低类别权重强度能改善目标召回。");
+  await planSection.getByRole("button", {name: "查看并保存草案"}).click();
+  await expect(planSection.getByLabel("要验证的假设")).toHaveValue(/相同条件下复跑/);
   await expect(planSection.getByLabel("只改一个参数")).toHaveValue("class_weight");
-  await planSection.getByLabel("怎么判断是否支持").fill("目标召回提升，同时整体 Macro-F1 不下降。");
+  await expect(planSection.getByLabel("怎么跑")).toHaveValue(/class_weight/);
+  await expect(planSection.getByLabel("怎么判断是否支持")).toHaveValue(/验证集.*macro_f1/);
+  await expect(planSection.getByLabel("验证基线").locator("option:checked")).toHaveText("cnn-lstm-unweighted");
   await planSection.getByRole("button", {name: "保存验证计划"}).click();
-  await expect(planSection.getByRole("heading", {name: "降低类别权重强度能改善目标召回。"})).toBeVisible();
+  await expect(planSection.getByRole("heading", {name: /相同条件下复跑/})).toBeVisible();
   await expect(planSection.getByText("关联新实验", {exact: true})).toBeVisible();
 
   const sourceUrl = page.url();
@@ -108,7 +113,7 @@ test("public traffic demo traces a regression and lets a reader review it again 
   } finally { await foreign.close(); }
   await diagnosis.getByRole("link", {name: "查看来源报告"}).click();
   await expect(page).toHaveURL(sourceUrl);
-  await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
+  await expect(planSection.getByRole("heading", {name: "已保存的验证计划"})).toBeVisible();
 });
 
 test("empty review history gives a reader an example and opens the project picker", async ({ page }) => {

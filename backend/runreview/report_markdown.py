@@ -69,8 +69,10 @@ def render_markdown(project_id: str, review_id: str, report: dict, evidence: lis
     if diagnosis.get("reason"):
         lines += [plain(diagnosis["reason"]), ""]
     for item in diagnosis.get("suggestions", []):
-        lines += [f"### {plain(item['variable'])}", "", f"- 观察 · {plain(item['observation'])}",
-                  f"- 待验证假设 · {plain(item['hypothesis'])}", f"- 迁移条件 · {plain(item['transferable_if'])}",
+        lines += [f"### {plain(item['variable'])}", "", f"- 观察 · {plain(item['observation'])}"]
+        if item.get("paper_method"):
+            lines.append(f"- 论文做法 · {plain(item['paper_method'])}")
+        lines += [f"- 待验证假设 · {plain(item['hypothesis'])}", f"- 迁移条件 · {plain(item['transferable_if'])}",
                   f"- 实验 · {plain(item['control'])} {plain(item['procedure'])}",
                   f"- 指标 · {plain(item['target_metric'])}，同时复核 {plain(item['guard_metric'])}",
                   f"- 论文 · {pdf_location(item['citation'])}", f"- 证据 · {references(item['evidence_ids'])}", ""]
