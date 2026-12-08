@@ -25,7 +25,8 @@ export type PaperBaseline = { id: string; title: string; method: string; paper: 
   dataset: string; split: string; protocol: string | null; metric: string; definition_version: string; unit: string;
   value: string; candidate_value: string | null; candidate_unit: string | null; candidate_definition: string | null;
   reference_delta: string | null; delta_unit: string | null; status: string; reason: string; notes: string; file_hash?: string };
-type PaperCitation = { title: string; path: string; page: number; section: string; file_hash: string };
+export type PaperSource = { provider: string; id: string; title: string; url: string; pdf_url: string };
+type PaperCitation = { title: string; path: string; page: number; section: string; file_hash: string; source?: PaperSource };
 export type FeedbackTarget = { kind: "suggestion" | "question"; index: number };
 type ResearchSuggestion = { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
   hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;

@@ -152,6 +152,52 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
         assert trial_plan["spec"]["source_text"] == trial["variable"]
 
 
+def test_public_literature_is_imported_explicitly_and_review_can_focus_on_it(application, tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    repo, project_id = application
+    root = tmp_path / project_id
+    (root / "project").mkdir(parents=True)
+    (root / "project/profile.toml").write_text(f'name = "Citation demo"\nproject_id = "{project_id}"\n', encoding="utf-8")
+    raw = b"%PDF-1.7\nTest document"
+    source = {"provider": "OpenAlex", "id": "W123", "title": "Public paper", "url": "https://openalex.org/W123",
+              "pdf_url": "https://arxiv.org/pdf/1911.12046", "sha256": sha256(raw).hexdigest()}
+    queries = []
+
+    def search(query):
+        queries.append(query)
+        return [{"id": "W123", "title": "Public paper", "pdf_url": source["pdf_url"]},
+                {"id": "W456", "title": "Metadata only", "pdf_url": None}]
+
+    monkeypatch.setattr("runreview.api.search_papers", search)
+    monkeypatch.setattr("runreview.api.fetch_paper", lambda _: (source, raw))
+    with TestClient(create_app(replace(repo.settings, workspace_root=tmp_path))) as client:
+        assert client.post("/api/v1/research/workspaces", json={"directory": project_id}).is_success
+        base = f"/api/v1/projects/{project_id}"
+        found = client.post(base + "/literature/search", json={"query": "training dataset balance"})
+        assert found.is_success and found.json()["items"][1]["pdf_url"] is None
+        assert queries == ["training dataset balance"] and not list((root / "papers").glob("*.pdf"))
+        (root / "papers/local.pdf").write_bytes(b"%PDF-1.7\nExisting project paper")
+        added = client.post(base + "/literature/import", json={"work_id": "W123"})
+        assert added.is_success, added.text
+        paper_path = added.json()["path"]
+        assert (root / paper_path).read_bytes() == raw
+        assert client.post(base + "/literature/import", json={"work_id": "W123"}).json() == added.json()
+        assert client.get(base + "/paper", params={"path": paper_path}).content == raw
+        baseline, candidate = submit_runs(repo, project_id)
+        body = {"baseline_id": baseline, "candidate_id": candidate, "mode": "research", "paper_path": paper_path}
+        submitted = client.post(base + "/reviews", json=body)
+        assert submitted.status_code == 202, submitted.text
+        with repo.engine.connect() as conn:
+            report = repo.require_review(conn, project_id, submitted.json()["review_id"])
+        papers = report["snapshot"]["research"]["papers"]
+        assert [item["path"] for item in papers] == [paper_path]
+        assert papers[0]["source"]["url"] == source["url"]
+        assert client.post(base + "/reviews", json=body | {"paper_path": "papers/foreign.pdf"}).status_code == 422
+        assert Worker(repo).run_one()
+        assert repo.details(project_id, submitted.json()["review_id"])["execution_status"] == "finished"
+
+
 def test_duplicate_upload_and_concurrent_submission(application):
     repo, project_id = application
     url = f"/api/v1/projects/{project_id}"

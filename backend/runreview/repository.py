@@ -123,11 +123,12 @@ class Repository:
 
     def create_review(self, project_id: str, baseline_id: str, candidate_id: str, provider_override: str | None = None,
                       *, research: bool = False, preferences=(), preference_owner: str | None = None,
-                      use_project_baseline: bool = False, saved_output_preference: str | None = None):
+                      use_project_baseline: bool = False, saved_output_preference: str | None = None,
+                      paper_path: str | None = None):
         with self.engine.begin() as conn:
             return self.enqueue(conn, project_id, baseline_id, candidate_id, provider_override, research=research,
                                 preferences=preferences, preference_owner=preference_owner, use_project_baseline=use_project_baseline,
-                                saved_output_preference=saved_output_preference)
+                                saved_output_preference=saved_output_preference, paper_path=paper_path)
 
     def run_external_id(self, project_id: str, run_id: str) -> str:
         with self.engine.connect() as conn:
@@ -138,7 +139,8 @@ class Repository:
 
     def enqueue(self, conn, project_id: str, baseline_id: str, candidate_id: str, provider_override: str | None = None,
                 *, research: bool = False, preferences=(), preference_owner: str | None = None,
-                use_project_baseline: bool = False, saved_output_preference: str | None = None):
+                use_project_baseline: bool = False, saved_output_preference: str | None = None,
+                paper_path: str | None = None):
         if baseline_id == candidate_id:
             raise Problem(422, "SAME_RUN", "请选择两次不同的实验。")
         project = self.require_project(conn, project_id)
@@ -171,7 +173,12 @@ class Repository:
 
             if not use_project_baseline:
                 snapshot.update(complete_slices=True, allow_aggregate_comparison=True)
-            snapshot["research"] = {"directory": workspace["directory"], "papers": workspace["papers"],
+            papers = workspace["papers"]
+            if paper_path:
+                papers = [paper for paper in papers if paper["path"] == paper_path]
+                if not papers:
+                    raise Problem(422, "PAPER_NOT_IN_WORKSPACE", "请选择当前项目已同步的论文")
+            snapshot["research"] = {"directory": workspace["directory"], "papers": papers,
                                     "pipeline_version": "research-graph-v4",
                                     "prompt_hash": PROMPT_HASH,
                                     "embedding_model": self.settings.embedding_model}

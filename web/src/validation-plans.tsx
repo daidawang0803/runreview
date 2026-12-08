@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, json, reviewHref, type Check, type Run } from "./api";
+import { AgentGoal } from "./agent-goal";
 
 export type PlanOrigin = {
   kind: "suggestion" | "question" | "method_trial"; index: number; hypothesis: string; controls: string; procedure: string;
   evidence: string[]; targetMetric?: string; targetSlice?: string | null; guardMetric?: string; parameter?: string;
   direction: "improve" | "decline" | "different";
   referenceNeedsRun?: boolean;
+  reference?: string; applicability?: string;
 };
 type MetricRef = { metric: string; slice_key: string | null };
 type Attempt = {
@@ -17,7 +19,8 @@ type Attempt = {
     reference_preserves_evaluation?: boolean };
 };
 type Plan = { id: string; baseline_id: string; baseline_run: string; spec: { source_text: string; hypothesis: string; parameter: string;
-  controls: string; procedure?: string; criterion: string; target: MetricRef; guards: MetricRef[] }; attempts: Attempt[] };
+  source_kind?: PlanOrigin["kind"]; source_index?: number; controls: string; procedure?: string; criterion: string;
+  target: MetricRef; guards: MetricRef[] }; attempts: Attempt[] };
 export type SourcePair = { id: string; name: string }[];
 const message = (error: unknown) => error instanceof Error ? error.message : "操作未完成，请重试。";
 const metricKey = (row: MetricRef) => row.metric + (row.slice_key ? ":" + row.slice_key : "");
@@ -100,7 +103,7 @@ export function ValidationPlans({ path, base, pair, checks, draft }: {
       loadRuns={() => loadRuns(runs.length > 0)} more={more}
       done={() => { setPlans(null); setEditing(false); setNotice("已保存验证计划。实验跑完后可在这里关联结果。"); update(); }}
       cancel={() => setEditing(false)} />}
-    {draftVisible && !editing && <article className="validation-card validation-draft">
+    {draftVisible && defaults.guard && !editing && <article className="validation-card validation-draft">
       <dl>
         <div><dt>要验证的假设</dt><dd>{draft.hypothesis}</dd></div>
         <div><dt>怎么跑</dt><dd>{draft.referenceNeedsRun ?
@@ -110,6 +113,8 @@ export function ValidationPlans({ path, base, pair, checks, draft }: {
         <div><dt>怎么判读</dt><dd>{judgeDraft(draft, defaults.target, defaults.guard)}</dd></div>
       </dl>
       <button type="button" className="primary" onClick={() => setEditing(true)}>查看并保存草案</button>
+      <AgentGoal details={{...draft, baseline: pair[0].name, target: metricName(defaults.target),
+        guards: [metricName(defaults.guard)], criterion: judgeDraft(draft, defaults.target, defaults.guard)}} />
     </article>}
     {plans?.map(plan => <article className="validation-card" key={plan.id}>
       <h4>{plan.spec.hypothesis}</h4>
@@ -122,6 +127,9 @@ export function ValidationPlans({ path, base, pair, checks, draft }: {
         <div><dt>固定条件</dt><dd>{plan.spec.controls}</dd></div>
         <div><dt>判读条件</dt><dd>{plan.spec.criterion}</dd></div>
       </dl>
+      <AgentGoal details={{...plan.spec, baseline: plan.baseline_run, target: label(plan.spec.target), guards: plan.spec.guards.map(label),
+        reference: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.reference : undefined,
+        applicability: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.applicability : undefined}} />
       <details onToggle={event => { if (event.currentTarget.open && runs.length === 0) void loadRuns(); }}>
         <summary>关联新实验</summary>
         <div className="inline"><button className="quiet" onClick={() => void loadRuns()} disabled={busy}>刷新实验列表</button>

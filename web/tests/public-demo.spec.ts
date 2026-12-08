@@ -49,6 +49,34 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(planSection.getByRole("heading", { name: "验证草案" })).toBeVisible();
   await expect(planSection.getByText(/class_weight/).first()).toBeVisible();
   await expect(planSection.getByText("怎么判读")).toBeVisible();
+  const searchRequests: string[] = [];
+  await page.route("**/literature/search", async route => {
+    searchRequests.push(route.request().postDataJSON().query);
+    await route.fulfill({ json: { source: "OpenAlex", items: [
+      { id: "W123", title: "Open full text", authors: [], year: 2025, url: "https://openalex.org/W123", pdf_url: "https://arxiv.org/pdf/1911.12046" },
+      { id: "W456", title: "Metadata only", authors: [], year: 2025, url: "https://openalex.org/W456", pdf_url: null },
+    ] } });
+  });
+  const literature = diagnosis.getByRole("region", { name: "公开论文检索" });
+  await expect(literature).toHaveCount(1);
+  await literature.getByRole("button", { name: "搜索公开论文" }).click();
+  expect(searchRequests).toEqual([]);
+  await literature.getByLabel("公开论文检索词").fill("encrypted traffic classification");
+  await literature.getByRole("button", { name: "开始检索" }).click();
+  await expect(literature.getByText("联网检索 · OpenAlex").first()).toBeVisible();
+  expect(searchRequests).toEqual(["encrypted traffic classification"]);
+  await expect(literature.getByRole("listitem").filter({ hasText: "Open full text" })
+    .getByRole("button", { name: "添加公开 PDF 到项目" })).toBeVisible();
+  await expect(literature.getByRole("listitem").filter({ hasText: "Metadata only" })).toContainText("补充原文");
+  await literature.getByRole("button", { name: "搜索公开论文" }).click();
+
+  await expect(planSection.getByLabel("Agent Goal 提示词")).toHaveCount(0);
+  await planSection.getByRole("button", { name: "生成 Agent 提示词" }).click();
+  const goal = planSection.getByLabel("Agent Goal 提示词");
+  await expect(goal).toHaveValue(/验证基线：cnn-lstm-unweighted/);
+  await expect(goal).toHaveValue(/只改一个因素：class_weight/);
+  await expect(goal).toHaveValue(/experiments\/.*run\.json.*predictions\.jsonl/);
+  await planSection.getByRole("button", { name: "收起提示词" }).click();
   if (process.env.RUNREVIEW_DEMO_SCREENSHOT) {
     await diagnosis.screenshot({ path: process.env.RUNREVIEW_DEMO_SCREENSHOT, animations: "disabled" });
   }
@@ -75,6 +103,8 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(planSection.getByLabel("验证基线").locator("option:checked")).toHaveText("cnn-lstm-unweighted");
   await planSection.getByRole("button", {name: "保存验证计划"}).click();
   await expect(planSection.getByRole("heading", {name: /相同条件下复跑/})).toBeVisible();
+  await planSection.getByRole("button", { name: "生成 Agent 提示词" }).click();
+  await expect(planSection.getByLabel("Agent Goal 提示词")).toHaveValue(/判读条件：验证集/);
   await expect(planSection.getByText("关联新实验", {exact: true})).toBeVisible();
 
   const sourceUrl = page.url();

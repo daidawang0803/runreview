@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, exampleReportHref, json, type Run } from "./api";
+import { api, exampleReportHref, json, type PaperSource, type Run } from "./api";
 import { ResearchContext } from "./research-context";
 import { RunComparison } from "./run-comparison";
 
@@ -10,7 +10,7 @@ export type Workspace = {
   project_id: string; directory: string; baseline_id: string | null;
   profile: { name: string; task: string; question: string; target_venue: string; primary_metric: string; constraints: string[];
     profile_version?: string; baseline_run_id?: string | null; allow_external_model?: boolean };
-  papers: { name: string; path: string }[];
+  papers: { name: string; path: string; source?: PaperSource }[];
   issues: { path: string; message: string }[];
   synced_at: string | null;
 };
@@ -176,6 +176,7 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
             <p><strong>{workspace.papers.length}</strong> 篇论文</p>
             {workspace.papers.length ? <ul className="research-papers">{workspace.papers.map(paper => <li key={paper.path}>
               <a href={"/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path)} target="_blank" rel="noreferrer">{paper.name}</a>
+              {paper.source?.provider === "OpenAlex" && <small> · 联网检索</small>}
             </li>)}</ul> : <p className="muted">把 PDF 放进 papers/ 即可发现。</p>}
             {available.length >= 2 && <ExportExample />}
             <small>{workspace.synced_at ? "上次扫描 " + new Date(workspace.synced_at).toLocaleTimeString("zh-CN") : "等待首次扫描"}</small>

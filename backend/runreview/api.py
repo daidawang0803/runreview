@@ -12,15 +12,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from openai import APIError
 from pydantic import Field, StringConstraints, ValidationError
 
-from .contracts import Contract, Digest, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, RuleSet, digest, read_package
+from .contracts import Contract, Digest, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, RuleSet, canonical_json, digest, read_package
 from .evaluations import catalog, research_catalog
+from .literature import LiteratureError, fetch_paper, paper_source, search_papers, source_path
 from .preferences import COOKIE, Preferences
 from .report_markdown import render_markdown
 from .repository import Problem, Repository
 from .settings import Settings
 from .validation import AttemptInput, PlanInput, ValidationPlans, VerdictInput
-from .workspaces import WorkspaceSync, load_profile
-from .workspace_context import context_history, context_revision, save_card, update_context, update_profile_fields, wiki_cards
+from .workspaces import WorkspaceSync, inside, load_profile
+from .workspace_context import atomic_write, context_history, context_revision, save_card, update_context, update_profile_fields, wiki_cards
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,15 @@ class NewReview(Contract):
     candidate_id: UUID
     mode: Literal["default", "rules", "research"] = "default"
     use_project_baseline: bool = False
+    paper_path: Annotated[str, StringConstraints(min_length=1, max_length=480)] | None = None
+
+
+class LiteratureQuery(Contract):
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=240)]
+
+
+class PublicPaperInput(Contract):
+    work_id: Annotated[str, StringConstraints(pattern=r"^W[0-9]{1,20}$")]
 
 
 class Approval(Contract):
@@ -293,6 +303,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise Problem(409, "PAPER_CHANGED", "本地 PDF 已变化，请找回报告引用的版本")
         return FileResponse(pdf, media_type="application/pdf", filename=pdf.name, content_disposition_type="inline")
 
+    @app.post(project + "/literature/search")
+    def public_literature_search(project_id: Key, body: LiteratureQuery):
+        project_directory(project_id)
+        try:
+            return {"items": search_papers(body.query), "source": "OpenAlex"}
+        except LiteratureError as error:
+            raise Problem(502, "LITERATURE_SEARCH_UNAVAILABLE", str(error)) from None
+
+    @app.post(project + "/literature/import")
+    def import_public_paper(project_id: Key, body: PublicPaperInput):
+        root = project_directory(project_id)
+        try:
+            source, content = fetch_paper(body.work_id)
+        except LiteratureError as error:
+            raise Problem(422, "PUBLIC_PAPER_UNAVAILABLE", str(error)) from None
+        with workspace.edit_lock():
+            try:
+                papers = inside(root, root / "papers")
+                if papers != root / "papers":
+                    raise ValueError("论文目录须位于已连接的项目内")
+                target = papers / f"openalex-{body.work_id}-{source['sha256'][:16]}.pdf"
+                metadata = source_path(target)
+                if target.is_symlink() or metadata.is_symlink():
+                    raise ValueError("论文或来源记录的位置已被占用")
+                if target.exists():
+                    from hashlib import file_digest
+                    with target.open("rb") as current:
+                        if file_digest(current, "sha256").hexdigest() != source["sha256"]:
+                            raise ValueError("同名论文的内容已修改，请保留现有文件并手动导入")
+                if metadata.exists():
+                    if not paper_source(target, source["sha256"]):
+                        raise ValueError("同名论文的来源记录已修改，请保留现有文件并手动导入")
+                else:
+                    atomic_write(metadata, canonical_json(source))
+                if not target.exists():
+                    atomic_write(target, content)
+                workspace.scan()
+            except (OSError, ValueError) as error:
+                message = str(error) if isinstance(error, ValueError) else "论文目录暂时无法写入"
+                raise Problem(409, "PUBLIC_PAPER_IMPORT_FAILED", message) from None
+        return {"path": target.relative_to(root).as_posix(), "title": source["title"]}
+
     @app.post(project + "/runs")
     def import_run(
         project_id: Key, response: Response, run: Annotated[UploadFile, File()],
@@ -322,6 +374,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post(project + "/reviews")
     def submit(project_id: Key, body: NewReview, response: Response, request: Request):
+        if body.paper_path and body.mode != "research":
+            raise Problem(422, "PAPER_REQUIRES_RESEARCH", "请选择科研复盘以使用指定论文")
         override = "off" if body.mode == "rules" else None
         owner = researcher(request)
         personal = []
@@ -333,6 +387,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                research=body.mode == "research", preferences=[p["text"] for p in personal],
                                                preference_owner=digest(str(owner)) if personal else None,
                                                use_project_baseline=body.use_project_baseline,
+                                               paper_path=body.paper_path,
                                                saved_output_preference=next((p["text"] for p in personal if p["prefer_saved_outputs"]), None))
         response.status_code = 202 if created else 200
         log.info("Review %s %s", review_id, "queued" if created else "reused")

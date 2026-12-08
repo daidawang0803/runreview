@@ -25,6 +25,8 @@ def pdf_location(citation: dict) -> str:
     page = citation["page"]
     path = PurePosixPath(citation["path"])
     info = f"{title} · PDF 第 {page} 页"
+    if citation.get("source", {}).get("provider") == "OpenAlex":
+        info += " · 联网检索（OpenAlex）"
     if path.parts[0:1] == ("papers",) and ".." not in path.parts:
         return f"[{info}]({quote(path.as_posix(), safe='/')}#page={page})"
     return info

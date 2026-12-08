@@ -68,6 +68,10 @@ Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL
 
 分类报告的「错分摘要」将两侧的 `predictions.jsonl` 按样本 ID 和真实标签对齐，再汇总召回变化、原先判对但本轮判错的数量及其主要去向。可以用「真实类别」切换类别。打开历史报告时也会用原来的预测文件计算这段摘要。
 
+打开「下一步验证 → 搜索公开论文」，确认检索词后查询 OpenAlex。可读取的公开 PDF 能加入项目并用于重新复盘，引用会标明联网来源和 PDF 页码。只有题录的候选可打开来源页查找原文。
+
+在验证草案或已保存的计划中，点「生成 Agent 提示词」可预览并复制 Goal。在科研训练代码仓里把它交给编码 Agent，跑完后把两组运行关联回这条计划。
+
 ## 跑通第一份报告
 
 先创建项目下的 `artifacts` 目录，再生成公开 Digits 样例并复制到项目目录。这些实验使用固定划分下的真实训练结果。[scikit-learn Digits 数据](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html)

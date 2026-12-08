@@ -175,6 +175,8 @@ def validate_proposals(draft: Draft, papers: list[dict], target: Check, guard: C
             "evidence_ids": [target.evidence_id],
             "citation": {key: paper[key] for key in ("title", "path", "page", "section", "file_hash")},
         })
+        if paper.get("source"):
+            reports[-1]["citation"]["source"] = paper["source"]
     return reports
 
 
@@ -363,7 +365,12 @@ def run_diagnosis(repo, comparison: ComparisonResult, inputs: tuple[Run, Run], p
         if method_phrases and reserve("tool"):
             stats["tool_calls"] += 1
             hits = index.search("", limit=4, method_phrases=method_phrases) + hits[:2]
-        return {"excerpts": list({item["id"]: item for item in hits}.values()), "trace": trace}
+        sources = {(paper["path"], paper["sha256"]): paper["source"] for paper in config["papers"] if paper.get("source")}
+        excerpts = []
+        for item in {hit["id"]: hit for hit in hits}.values():
+            source = sources.get((item["path"], item["file_hash"]))
+            excerpts.append(item | {"source": source} if source else item)
+        return {"excerpts": excerpts, "trace": trace}
 
     def draft(state: State):
         if local_review:

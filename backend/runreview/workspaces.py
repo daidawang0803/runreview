@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .contracts import (
     Contract, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, canonical_json, digest, read_package,
 )
+from .literature import paper_source
 from .repository import Problem, Repository
 from .paper_baselines import PaperBaselines
 from .schema import research_workspaces, runs
@@ -319,7 +320,10 @@ class WorkspaceSync:
                         raw = read_bounded(inside(path, paper), 40 * 1024 * 1024)
                         stored = (signature, sha256(raw).hexdigest())
                         self._paper_hashes[paper] = stored
-                    papers.append({"path": paper.relative_to(path).as_posix(), "name": paper.name, "sha256": stored[1]})
+                    record = {"path": paper.relative_to(path).as_posix(), "name": paper.name, "sha256": stored[1]}
+                    if source := paper_source(paper, stored[1]):
+                        record.update(name=source["title"], source=source)
+                    papers.append(record)
                 except (OSError, ValueError) as error:
                     issues.append({"path": paper.relative_to(path).as_posix(), "message": _detail(error)})
             baseline_file = path / "papers/baselines.json"

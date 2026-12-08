@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { reviewHref, type Check, type Diagnosis, type FeedbackTarget } from "./api";
 import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
+import { LiteratureSearch } from "./literature-search";
 import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-plans";
 
 const statuses: Record<string, string> = {
@@ -27,11 +28,13 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
   const questions = report.pending_questions || [];
   const issue = questions[0];
   const issueCheck = issue && checks.find(check => check.evidence_id === issue.evidence_ids[0]);
+  const initialQuery = checks.some(check => check.slice_label?.startsWith("VPN-")) ? "encrypted traffic classification class imbalance" : "";
   const draft: PlanOrigin | null = suggestion ? {
     kind: isMethodTrial ? "method_trial" : "suggestion", index: 0, evidence: suggestion.evidence_ids, controls: suggestion.control,
     hypothesis: suggestion.hypothesis, procedure: suggestion.procedure, targetMetric: suggestion.target_metric,
     targetSlice: suggestion.target_slice_key, guardMetric: suggestion.guard_metric, parameter: suggestion.parameter || parameter,
     direction: "improve", referenceNeedsRun: suggestion.reference_needs_run,
+    reference: `${suggestion.citation.title} · PDF 第 ${suggestion.citation.page} 页`, applicability: suggestion.transferable_if,
   } : report.status !== "local_review" && issue && (issue.repeat_parameter || parameter) ? {
     kind: "question", index: 0, evidence: issue.evidence_ids, controls: issue.controls || "",
     hypothesis: "在相同条件下复跑，这次观察到的指标变化仍会出现。",
@@ -78,6 +81,8 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
           <dt>{suggestion.paper_method ? "参考论文采用的方法" : "参考论文原文"}</dt>
           <dd>
             {suggestion.paper_method && <p>{suggestion.paper_method}</p>}
+            {suggestion.citation.source?.provider === "OpenAlex" &&
+              <small className="literature-source">联网检索 · <a href={suggestion.citation.source.url} target="_blank" rel="noreferrer">论文来源页</a></small>}
             <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
               {suggestion.citation.title} · 第 {suggestion.citation.page} 页
             </a>
@@ -95,6 +100,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <h3>优先复核</h3>
       <ul className="findings">{showQuestion(issue, 0)}</ul>
     </section>}
+    {canRevisit && <LiteratureSearch key={`literature-${reviewId}`} base={base} pair={pair} initialQuery={initialQuery} />}
     {canRevisit && <ValidationPlans key={reviewId} path={reviewPath + "/validation-plans"} base={base}
       pair={pair} checks={checks} draft={draft} />}
     {(suggestion ? questions.length > 0 : questions.length > 1) && <details>
@@ -122,6 +128,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <summary>调查读取的论文片段</summary>
       <ul className="research-papers">{report.excerpts.map(excerpt => <li key={excerpt.id}>
         <a href={pdf(base, excerpt)} target="_blank" rel="noreferrer">{excerpt.title} · 第 {excerpt.page} 页</a>
+        {excerpt.source?.provider === "OpenAlex" && <small> · 联网检索</small>}
       </li>)}</ul>
     </details>}
     {(report.constraints.length > 0 || report.preferences.length > 0) && <details>
