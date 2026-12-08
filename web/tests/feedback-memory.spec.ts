@@ -30,7 +30,7 @@ test("an explicitly saved report preference changes how another project is revie
   await page.goto("/#workspace");
   await review(first);
   const diagnosis = page.getByRole("region", {name: "研究诊断"});
-  await expect(diagnosis.getByText("下一轮怎么跑").first()).toBeVisible();
+  await expect(diagnosis.getByRole("heading", {name: "验证草案"})).toBeVisible();
   await diagnosis.getByText("反馈并复查", {exact: true}).click();
   const text = "公开验收偏好：算力紧张时先用已有预测检查。";
   await diagnosis.getByLabel("本次复查要求").fill(text);
@@ -43,7 +43,7 @@ test("an explicitly saved report preference changes how another project is revie
   await page.getByRole("link", {name: "科研工作台"}).click();
   await review(second);
   await expect(diagnosis.getByText(/已应用到下一步验证，先核对已有结果/)).toContainText(text);
-  await expect(diagnosis.getByText("本轮怎么查").first()).toBeVisible();
+  await expect(diagnosis.getByText(/用两次实验已保存的预测和评估记录完成本轮核对/).first()).toBeVisible();
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
   expect((await page.request.delete("/api/v1/research/preferences/" + stored.id)).ok()).toBeTruthy();
 });

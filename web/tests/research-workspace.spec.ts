@@ -47,7 +47,7 @@ test("connected folder previews the selected pair before review and can save a d
   await start.click();
   await expect(page.getByRole("region", { name: "复盘摘要" }).getByRole("heading", {name: /Macro-F1/}))
     .toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "待验证问题" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "优先复核" })).toBeVisible();
   const errors = page.getByRole("region", { name: "错分摘要" });
   await errors.getByLabel("真实类别").selectOption("1");
   await expect(errors).toContainText(/召回从 \d+\/46 降到 \d+\/46/);

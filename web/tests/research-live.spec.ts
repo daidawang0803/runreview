@@ -53,12 +53,14 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
   await expect(diagnosis).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("参考差值 -1.08 pp", { exact: false })).toBeVisible();
-  const supported = await diagnosis.locator("article a").count() > 0;
-  if (!supported) {
-    await expect(diagnosis.getByRole("heading", {name: "待验证问题"})).toBeVisible();
+  const paperLink = diagnosis.locator('article a[href*="/paper?"]');
+  const supported = await diagnosis.getByText("记录到项目 Wiki", { exact: true }).count() > 0;
+  const hasPaperPlan = await paperLink.count() > 0;
+  if (!hasPaperPlan) {
+    await expect(diagnosis.getByRole("region", {name: "优先复核"})).toBeVisible();
     await diagnosis.getByText("调查读取的论文片段").click();
   }
-  const original = diagnosis.locator(supported ? "article a" : ".research-papers a").first();
+  const original = (hasPaperPlan ? paperLink : diagnosis.locator(".research-papers a")).first();
   const reference = await original.getAttribute("href");
   expect(reference).toMatch(/sha256=[a-f0-9]{64}#page=\d+/);
   const response = await page.request.get(reference!);
