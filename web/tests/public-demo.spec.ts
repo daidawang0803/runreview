@@ -16,13 +16,13 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await page.goto("/#workspace");
   await page.getByRole("button", { name: "连接项目目录" }).click();
   await page.getByRole("button", { name: `连接 ${name}`, exact: true }).click();
-  await expect(page.getByText(/CNN-LSTM 使用类别加权后/)).toBeVisible();
-  const baseline = page.getByLabel("项目基线");
+  await expect(page.getByRole("form", {name: "比较两次运行"})).toBeVisible();
+  const baseline = page.getByLabel("参照运行");
   await expect(baseline.locator("option").filter({ hasText: "cnn-lstm-unweighted" })).toHaveCount(1, { timeout: 15_000 });
   await expect(baseline).toHaveValue("");
   await baseline.selectOption({ label: "cnn-lstm-unweighted" });
-  await page.getByRole("button", { name: "保存为项目基线" }).click();
-  await page.getByLabel("本次候选").selectOption({ label: "cnn-lstm-balanced" });
+  await page.getByLabel("本次运行").selectOption({ label: "cnn-lstm-balanced" });
+  await expect(page.getByText("可以比较", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "生成实验复盘" }).click();
 
   const brief = page.getByRole("region", { name: "复盘摘要" });

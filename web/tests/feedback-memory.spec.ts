@@ -21,9 +21,8 @@ test("an explicitly saved report preference changes how another project is revie
     await page.getByRole("button", {name: "连接项目目录"}).click();
     await page.getByRole("button", {name: `连接 ${name}`, exact: true}).click();
     await expect(page.getByLabel("当前项目")).toHaveValue(name);
-    await page.getByLabel("项目基线").selectOption({label: "cnn-lstm-unweighted"});
-    await page.getByRole("button", {name: "保存为项目基线"}).click();
-    await page.getByLabel("本次候选").selectOption({label: "cnn-lstm-balanced"});
+    await page.getByLabel("参照运行").selectOption({label: "cnn-lstm-unweighted"});
+    await page.getByLabel("本次运行").selectOption({label: "cnn-lstm-balanced"});
     await page.getByRole("button", {name: "生成实验复盘"}).click();
     await expect(page.getByRole("region", {name: "研究诊断"})).toBeVisible({timeout: 20_000});
   }

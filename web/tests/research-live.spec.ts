@@ -18,6 +18,7 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await copyFile(resolve(papers, "learning-before-memorising.pdf"), resolve(root, "papers/learning-before-memorising.pdf"));
   await copyFile(resolve(parent!, "digits-study/papers/baselines.json"), resolve(root, "papers/baselines.json"));
+  await page.getByText("项目资料与设置", {exact: true}).click();
   await page.getByRole("button", { name: "编辑项目设定" }).click();
   const editor = page.getByLabel("项目设定（TOML）");
   await editor.fill(`name = "${name}"\nquestion = "检查树模型的错分"\nconstraints = ["固定测试集"]\nallow_external_model = true\n`);
@@ -39,18 +40,15 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   expect((await other.request.put("/api/v1/research/preferences/" + stored.id, { data: { text: "其他会话试写" } })).status()).toBe(404);
   await other.close();
 
-  const runs = page.getByRole("list", { name: "已同步实验" });
   for (const id of ["forest-leaf5", "forest-full"]) {
     const home = resolve(root, "experiments", id);
     await mkdir(home);
     await copyFile(resolve(packages, id, "predictions.jsonl"), resolve(home, "predictions.jsonl"));
     await copyFile(resolve(packages, id, "run.json"), resolve(home, "run.json"));
-    await expect(runs.getByText(id, { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel("参照运行").locator("option").filter({hasText: id})).toHaveCount(1, { timeout: 15_000 });
   }
-  await expect(runs.getByRole("listitem")).toHaveCount(2);
-  await page.getByLabel("项目基线").selectOption({label: "forest-leaf5"});
-  await page.getByRole("button", {name: "保存为项目基线"}).click();
-  await page.getByLabel("本次候选").selectOption({label: "forest-full"});
+  await page.getByLabel("参照运行").selectOption({label: "forest-leaf5"});
+  await page.getByLabel("本次运行").selectOption({label: "forest-full"});
   await page.getByRole("button", { name: "生成实验复盘" }).click();
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
   await expect(diagnosis).toBeVisible({ timeout: 90_000 });
@@ -76,6 +74,7 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   }
   await page.getByRole("link", { name: "科研工作台" }).click();
   if (supported) {
+    await page.getByText("项目资料与设置", {exact: true}).click();
     await page.getByRole("button", { name: "项目 Wiki" }).click();
     await expect(page.getByText("计划验证", { exact: false })).toBeVisible();
     const wiki = resolve(root, "project/wiki");
@@ -87,6 +86,7 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   await page.getByRole("button", { name: "连接 qa-study", exact: true }).click();
   await expect(page.getByRole("heading", { name: "论文问答 · 陈述级评估" })).toBeVisible();
   await expect(page.getByText("检查树模型的错分", { exact: true })).toHaveCount(0);
+  await page.getByText("项目资料与设置", {exact: true}).click();
   await page.getByRole("button", { name: "项目 Wiki" }).click();
   await expect(page.getByText("在报告中把一项待验证的方法记入 Wiki。")).toBeVisible();
   await page.getByRole("button", { name: "个人偏好", exact: true }).click();
@@ -97,9 +97,9 @@ test("researcher connects once, traces a citation, saves a method, and reviews m
   await expect(page.getByText("公开演示偏好：每次只变更一个检索参数", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(page.getByText("已删除偏好", { exact: true })).toBeVisible();
-  await page.getByLabel("项目基线").selectOption({label: "qa-baseline"});
-  await page.getByRole("button", {name: "保存为项目基线"}).click();
-  await page.getByLabel("本次候选").selectOption({label: "qa-candidate"});
+  await page.getByLabel("参照运行").selectOption({label: "qa-baseline"});
+  await page.getByLabel("本次运行").selectOption({label: "qa-candidate"});
+  await page.getByText("比较选项", {exact: true}).click();
   await page.getByRole("button", { name: "仅对比指标", exact: true }).click();
   await expect(page.getByRole("heading", { name: "逐条核对问答陈述" })).toBeVisible({ timeout: 15_000 });
   await page.getByText("回答相关性怎样与原问题联系？", { exact: true }).click();

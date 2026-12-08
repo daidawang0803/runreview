@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, exampleReportHref, json, reviewHref, type Run } from "./api";
+import { api, exampleReportHref, json, type Run } from "./api";
 import { ResearchContext } from "./research-context";
+import { RunComparison } from "./run-comparison";
 
 type Folder = { directory: string; name: string };
 type Folders = { directory: string; folders: Folder[] };
@@ -13,7 +14,7 @@ export type Workspace = {
   issues: { path: string; message: string }[];
   synced_at: string | null;
 };
-type Workspaces = { enabled: boolean; workspaces: Workspace[]; metrics: Metric[] };
+type Workspaces = { enabled: boolean; model_available: boolean; workspaces: Workspace[]; metrics: Metric[] };
 const explain = (error: unknown) => error instanceof Error ? error.message : "操作暂时未完成";
 
 export function ResearchWorkspace({ current, onConnect, openPicker }: { current: string; onConnect: (id: string) => void; openPicker: boolean }) {
@@ -64,7 +65,7 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
 
   return <>
     <div className="research-heading"><div><h1>{chosen?.profile.name || "科研工作台"}</h1>
-      <p className="muted">{chosen ? "工作区目录 " + chosen.directory : "连接项目目录，自动读取研究资料和实验结果。"}</p></div>
+      <p className="muted">{chosen ? "项目目录 " + chosen.directory : "连接已有的科研目录，选两次运行就能开始比较。"}</p></div>
       <div className="inline">
         {!chosen && <a className="button" href={exampleReportHref} target="_blank" rel="noreferrer">打开示例报告</a>}
         <button className={chosen ? "" : "primary"} onClick={() => void folders()} disabled={busy || !canBrowse}>连接项目目录</button>
@@ -90,19 +91,21 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
         <small>{workspace.directory}</small>
       </li>)}</ul>
     </section>}
-    {chosen && <WorkspaceOverview key={chosen.project_id} workspace={chosen} metrics={data?.metrics || []} refresh={load} />}
+    {chosen && <WorkspaceOverview key={chosen.project_id} workspace={chosen} metrics={data?.metrics || []}
+      modelAvailable={data?.model_available === true} refresh={load} />}
   </>;
 }
 
-function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspace; metrics: Metric[]; refresh: () => Promise<void> }) {
+function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
+  workspace: Workspace; metrics: Metric[]; modelAvailable: boolean; refresh: () => Promise<void>;
+}) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [olderRuns, setOlderRuns] = useState<Run[]>([]);
   const [olderOffset, setOlderOffset] = useState(50);
   const [olderDone, setOlderDone] = useState(false);
-  const [baselineChoice, setBaselineChoice] = useState<string | null>(null);
-  const [candidate, setCandidate] = useState("");
+  const [loadingRuns, setLoadingRuns] = useState(true);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const base = "/projects/" + encodeURIComponent(workspace.project_id);
 
   useEffect(() => {
@@ -114,7 +117,7 @@ function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspa
         setRuns(result);
       } catch (failure) {
         if (!controller.signal.aborted) setError(explain(failure));
-      }
+      } finally { if (!controller.signal.aborted) setLoadingRuns(false); }
     };
     void fetchRuns();
     const timer = window.setInterval(() => void fetchRuns(), 2000);
@@ -122,25 +125,22 @@ function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspa
   }, [base]);
 
   const profile = workspace.profile;
-  const old = workspace.baseline_id || "";
-  const choice = baselineChoice ?? old;
   const available = [...runs, ...olderRuns.filter(run => !runs.some(latest => latest.id === run.id))];
-  const canReview = !!old && choice === old && !!candidate && candidate !== old;
+  const pinned = workspace.baseline_id && profile.baseline_run_id
+    ? { id: workspace.baseline_id, run_id: profile.baseline_run_id } : null;
+  const modelStatus = !modelAvailable ? "本地复盘 · 模型服务待配置" :
+    profile.allow_external_model ? "项目已允许模型分析" : "本地复盘 · 项目未开启模型分析";
 
-  async function saveBaseline() {
-    setBusy(true);
-    setError("");
+  async function saveBaseline(id: string) {
     try {
-      await api(base + "/research-baseline", json("PUT", { expected: profile.profile_version, run_id: choice }));
+      await api(base + "/research-baseline", json("PUT", { expected: profile.profile_version, run_id: id }));
+    } finally {
       await refresh();
-      setBaselineChoice(null);
-      if (candidate === choice) setCandidate("");
-    } catch (failure) { setError(explain(failure)); await refresh(); }
-    finally { setBusy(false); }
+    }
   }
 
   async function loadOlder() {
-    setBusy(true);
+    setLoadingMore(true);
     setError("");
     try {
       const page = await api<Run[]>(base + "/runs?offset=" + olderOffset);
@@ -148,72 +148,58 @@ function WorkspaceOverview({ workspace, metrics, refresh }: { workspace: Workspa
       setOlderOffset(olderOffset + page.length);
       setOlderDone(page.length < 50);
     } catch (failure) { setError(explain(failure)); }
-    finally { setBusy(false); }
-  }
-
-  async function submit(diagnose: boolean) {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<{ review_id: string }>(base + "/reviews", json("POST", {
-        baseline_id: old, candidate_id: candidate, mode: diagnose ? "research" : "rules", use_project_baseline: true,
-      }));
-      window.location.hash = reviewHref(base, result.review_id);
-    } catch (failure) { setError(explain(failure)); await refresh(); }
-    finally { setBusy(false); }
+    finally { setLoadingMore(false); }
   }
 
   return <>
     {error && <p className="notice error" role="alert">{error}</p>}
-    <div className="research-intro">
-      <ProjectSetup base={base} profile={profile} metrics={metrics} refresh={refresh} />
-      <section className="panel research-section"><h2>项目资料</h2>
-        <p><strong>{workspace.papers.length}</strong> 篇论文</p>
-        {workspace.papers.length ? <ul className="research-papers">{workspace.papers.map(paper => <li key={paper.path}>
-          <a href={"/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path)} target="_blank" rel="noreferrer">{paper.name}</a>
-        </li>)}</ul> :
-          <p className="muted">把 PDF 放进 papers/ 即可发现。</p>}
-        <p className="muted">训练脚本接入一次 <code>write_classification_run</code>，后续将结果写入 <code>experiments/</code> 即可自动同步。</p>
-        <details><summary>查看导出示例</summary><pre className="research-wiki-body">{`from runreview.export import write_classification_run\n\nwrite_classification_run(\n    project_root, run_id,\n    sample_ids=test_ids, y_true=y_test, y_pred=y_pred,\n    model=model_name, code_version=git_commit,\n    dataset_snapshot_id=dataset_version,\n    eval_protocol_version="fixed-holdout-v1", train_seed=42,\n)`}</pre></details>
-        <small>{workspace.synced_at ? "上次扫描 " + new Date(workspace.synced_at).toLocaleTimeString("zh-CN") : "等待首次扫描"}</small>
-      </section>
-    </div>
-    <section className="panel research-section" aria-label="建立实验对照">
-      <h2>建立实验对照</h2>
-      <p>{old ? <>当前基线 <strong>{profile.baseline_run_id}</strong> <span className="muted">· 新实验同步后仍沿用</span></> :
-        profile.baseline_run_id ? "已保存的基线尚未同步，请检查其运行目录。" : "选择一次可信的运行，并保存为项目基线。"}</p>
-      {!available.length ? <p className="muted">实验结果写入 experiments/ 后，这里会自动显示。</p> : <div className="research-pair">
-        <label>项目基线<select value={choice} disabled={busy} onChange={event => setBaselineChoice(event.target.value)}>
-          <option value="">选择基线运行</option>
-          {old && !available.some(run => run.id === old) && <option value={old}>{profile.baseline_run_id}</option>}
-          {available.map(run => <option value={run.id} key={run.id}>{run.run_id}</option>)}
-        </select></label>
-        <button disabled={busy || !choice || choice === old || !profile.profile_version} onClick={() => void saveBaseline()}>保存为项目基线</button>
-        <label>本次候选<select value={candidate} disabled={busy || !old} onChange={event => setCandidate(event.target.value)}>
-          <option value="">选择候选运行</option>
-          {available.filter(run => run.id !== old).map(run => <option value={run.id} key={run.id}>{run.run_id}</option>)}
-        </select></label>
-      </div>}
-      <div className="inline">
-        <button className="primary" disabled={busy || !canReview} onClick={() => void submit(true)}>生成实验复盘</button>
-        <button disabled={busy || !canReview} onClick={() => void submit(false)}>仅对比指标</button>
+    <RunComparison base={base} runs={available} loading={loadingRuns}
+      project={{ pinned, missingPin: pinned ? null : profile.baseline_run_id, modelStatus,
+        profileVersion: profile.profile_version, saveBaseline: profile.profile_version ? saveBaseline : undefined }}
+      loadMore={runs.length >= 50 && !olderDone ? () => void loadOlder() : undefined} loadingMore={loadingMore} />
+    {!!workspace.issues.length && <details className="panel workspace-details">
+      <summary>{workspace.issues.length} 个项目文件需要处理</summary>
+      <ul>{workspace.issues.map((issue, index) => <li key={index}><code>{issue.path}</code> · {issue.message}</li>)}</ul>
+    </details>}
+    {available.length < 2 && !loadingRuns && <section className="panel research-section">
+      <h2>让实验出现在这里</h2>
+      <p>每次运行用一个单独目录，例如 <code>experiments/baseline/</code>。目录里放 <code>run.json</code>、<code>result.json</code> 或 <code>result.csv</code>。</p>
+      <p className="muted">有逐样本预测时，把 <code>predictions.jsonl</code> 放在同一目录，就能查看错分去向。</p>
+      <ExportExample />
+    </section>}
+    <details className="panel workspace-details">
+      <summary>项目资料与设置</summary>
+      <div className="workspace-detail-content">
+        <div className="research-intro">
+          <ProjectSetup base={base} profile={profile} metrics={metrics} refresh={refresh} />
+          <section className="panel research-section"><h2>项目资料</h2>
+            <p><strong>{workspace.papers.length}</strong> 篇论文</p>
+            {workspace.papers.length ? <ul className="research-papers">{workspace.papers.map(paper => <li key={paper.path}>
+              <a href={"/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path)} target="_blank" rel="noreferrer">{paper.name}</a>
+            </li>)}</ul> : <p className="muted">把 PDF 放进 papers/ 即可发现。</p>}
+            {available.length >= 2 && <ExportExample />}
+            <small>{workspace.synced_at ? "上次扫描 " + new Date(workspace.synced_at).toLocaleTimeString("zh-CN") : "等待首次扫描"}</small>
+          </section>
+        </div>
+        <ResearchContext base={base} />
       </div>
-      {choice !== old && <small>保存选中的基线后可以发起复盘。</small>}
-      {old && !profile.allow_external_model && <small>允许模型分析可以在研究设定中开启。当前仍可复算指标和查看论文片段。</small>}
-      {!!available.length && <ul className="research-runs" aria-label="已同步实验">
-        {available.map(run => <li key={run.id}><strong>{run.run_id}</strong><small>{run.id === old ? "项目基线 · " : ""}{run.model}</small>
+    </details>
+    {!!available.length && <details className="panel workspace-details">
+      <summary>已同步运行</summary>
+      <ul className="research-runs" aria-label="已同步实验">
+        {available.map(run => <li key={run.id}><strong>{run.run_id}</strong><small>{run.id === pinned?.id ? "默认参照 · " : ""}{run.model}</small>
           <span>{Object.entries(run.metrics).slice(0, 3).map(([key, value]) =>
             key + " " + Number(value).toLocaleString("zh-CN", { maximumFractionDigits: 4 })).join(" · ")}</span>
         </li>)}
-      </ul>}
-      {runs.length >= 50 && !olderDone && <button disabled={busy} onClick={() => void loadOlder()}>加载更早的实验</button>}
-    </section>
-    <ResearchContext base={base} />
-    {!!workspace.issues.length && <details className="panel research-section">
-      <summary>同步时发现 {workspace.issues.length} 项需要处理</summary>
-      <ul>{workspace.issues.map((issue, index) => <li key={index}><code>{issue.path}</code> · {issue.message}</li>)}</ul>
+      </ul>
     </details>}
   </>;
+}
+
+function ExportExample() {
+  return <details><summary>查看导出示例</summary>
+    <pre className="research-wiki-body">{`from runreview.export import write_classification_run\n\nwrite_classification_run(\n    project_root, run_id,\n    sample_ids=test_ids, y_true=y_test, y_pred=y_pred,\n    model=model_name, code_version=git_commit,\n    dataset_snapshot_id=dataset_version,\n    eval_protocol_version="fixed-holdout-v1", train_seed=42,\n)`}</pre>
+  </details>;
 }
 
 function ProjectSetup({ base, profile, metrics, refresh }: { base: string; profile: Workspace["profile"]; metrics: Metric[]; refresh: () => Promise<void> }) {

@@ -141,6 +141,7 @@ def build_report(
             field = "split_fingerprint" if issue.startswith("split_") else issue.rsplit("_", 1)[0]
             action = "用统一数据划分和评估协议重新评估" if issue.endswith("mismatch") and comparison.status == "incompatible" else "补齐或核实数据快照、样本划分和评估协议"
             description = {"prediction_artifacts": "有实验缺少逐样本预测，测试样本待核实。",
+                           "test_n": "两次运行的测试样本数不同。",
                            "class_labels": "两次运行的类别编号对应了不同名称。"}.get(field, f"比较范围待处理：{field}。")
             if field == "prediction_artifacts":
                 action = "在两次评估结束后导出预测文件和稳定的样本 ID"

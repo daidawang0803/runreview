@@ -5,6 +5,7 @@ import { EvaluationPage } from "./evaluation-page";
 import { ArchitectureSection, MetricSummary } from "./report-sections";
 import { SampleReviewSection } from "./sample-review";
 import { ResearchWorkspace } from "./research-workspace";
+import { RunComparison } from "./run-comparison";
 import { MetricDefinitions, PaperComparisons } from "./research-metrics";
 import { ResearchDiagnosis } from "./research-diagnosis";
 import "./styles.css";
@@ -50,7 +51,7 @@ function Badge({ value, children }: { value: string; children?: ReactNode }) {
 function App() {
   const [route, setRoute] = useState(readRoute);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProject, setSelectedProject] = useState(localStorage.getItem("runreview-project") || "digits");
+  const [selectedProject, setSelectedProject] = useState(localStorage.getItem("runreview-project") || "");
   const [runs, setRuns] = useState<Run[]>([]);
   const [history, setHistory] = useState<Row[]>([]);
   const [error, setError] = useState("");
@@ -60,7 +61,8 @@ function App() {
   const [linkError, setLinkError] = useState("");
   const linkedProject = route.page === "review" ? route.projectId : undefined;
   const legacyReview = route.page === "review" && !route.projectId ? route.reviewId : undefined;
-  const current = linkedProject ?? selectedProject;
+  const workspacePage = route.page === "workspace" || route.page === "connect";
+  const current = linkedProject ?? (selectedProject || (workspacePage ? "" : "digits"));
   const base = `/projects/${encodeURIComponent(current)}`;
   const refreshData = () => setRefresh(value => value + 1);
 
@@ -104,7 +106,10 @@ function App() {
         if (!list.some(item => item.id === current)) {
           setRuns([]);
           setHistory([]);
-          if (!linkedProject && !legacyReview && list.length) setSelectedProject(list[0].id);
+          if (!linkedProject && !legacyReview) {
+            if (workspacePage && current) setSelectedProject("");
+            if (!workspacePage && list.length) setSelectedProject(list[0].id);
+          }
           return;
         }
         const [available, recent] = await Promise.all([api<Run[]>(base + "/runs"), api<Row[]>(base + "/reviews")]);
@@ -117,7 +122,7 @@ function App() {
     }
     void load();
     return () => { mounted = false; };
-  }, [base, current, refresh, route.page, linkedProject, legacyReview]);
+  }, [base, current, refresh, route.page, workspacePage, linkedProject, legacyReview]);
 
   function chooseProject(id: string, page: "workspace" | "runs" = "workspace") {
     setSelectedProject(id);
@@ -144,6 +149,7 @@ function App() {
       <div className="project-control">
         <label htmlFor="project-picker">当前项目</label>
         <select id="project-picker" value={current} onChange={event => chooseProject(event.target.value)}>
+          {!current && <option value="" disabled>选择已连接的项目</option>}
           {projects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
         </select>
         <button className="quiet" onClick={() => setNewProject(value => !value)}>{newProject ? "取消新建" : "新建项目"}</button>
@@ -165,11 +171,11 @@ function App() {
       </nav>
     </aside>
     <main className="workspace">
-      <header className="mast"><span>{projects.find(project => project.id === current)?.name || current}</span>
+      <header className="mast"><span>{projects.find(project => project.id === current)?.name || current || "RunReview"}</span>
         <button className="quiet" onClick={refreshData} disabled={busy}>刷新</button>
       </header>
       {error && <div className="notice error" role="alert">{error}</div>}
-      {(route.page === "workspace" || route.page === "connect") &&
+      {workspacePage &&
         <ResearchWorkspace key={`${route.page}/${refresh}`} current={current} onConnect={chooseProject} openPicker={route.page === "connect"} />}
       {route.page === "runs" && <ExperimentPage key={current} base={base} runs={runs} onImported={refreshData} />}
       {route.page === "history" && <History base={base} rows={history} runs={runs} loading={busy} />}
@@ -185,9 +191,6 @@ function App() {
 }
 
 function ExperimentPage({ base, runs, onImported }: { base: string; runs: Run[]; onImported: () => void }) {
-  const [old, setOld] = useState("");
-  const [next, setNext] = useState("");
-  const [mode, setMode] = useState("default");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [action, setAction] = useState("");
@@ -209,19 +212,6 @@ function ExperimentPage({ base, runs, onImported }: { base: string; runs: Run[];
     finally { setAction(""); }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAction("review");
-    setError("");
-    try {
-      const result = await api<{ review_id: string }>(
-        base + "/reviews", json("POST", { baseline_id: old, candidate_id: next, mode }),
-      );
-      window.location.hash = reviewHref(base, result.review_id);
-    } catch (failure) { setError(message(failure)); }
-    finally { setAction(""); }
-  }
-
   return <>
     <h1>实验工作台</h1>
     {(error || status) && <div className={`notice ${error ? "error" : ""}`} role={error ? "alert" : "status"}>{error || status}</div>}
@@ -232,15 +222,7 @@ function ExperimentPage({ base, runs, onImported }: { base: string; runs: Run[];
         <label>逐样本预测 <small>清单声明时随包上传</small><input type="file" name="predictions" accept=".jsonl" /></label>
         <button className="primary" disabled={!!action}>{action === "upload" ? "导入中…" : "导入运行"}</button>
       </form>
-      <form className="panel flow" onSubmit={submit}>
-        <h2>发起复盘</h2>
-        <RunSelect label="基线实验" value={old} onChange={setOld} runs={runs} />
-        <RunSelect label="候选实验" value={next} onChange={setNext} runs={runs} />
-        <label>调查方式<select value={mode} onChange={event => setMode(event.target.value)}>
-          <option value="default">按需调查</option><option value="rules">仅规则</option>
-        </select></label>
-        <button className="primary" disabled={!!action || !old || !next || old === next}>生成复盘</button>
-      </form>
+      <RunComparison base={base} runs={runs} />
     </div>
     <section className="panel listing">
       <div className="panel-title"><h2>已导入运行</h2><span className="count">{runs.length}</span></div>

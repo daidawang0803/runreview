@@ -57,6 +57,7 @@ class Worker:
                 Registry.model_validate(lease.snapshot["registry"]), sample_splits=fingerprints,
                 predictions=self.queue.predictions(lease),
                 complete_slices=lease.snapshot.get("complete_slices", False),
+                allow_aggregate_comparison=lease.snapshot.get("allow_aggregate_comparison", False),
             )
             self.queue.checkpoint(lease, comparison.model_dump(mode="json"), "investigate", comparison.evidence)
         elif lease.step == "investigate":

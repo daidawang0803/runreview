@@ -113,6 +113,7 @@ def compare(
     sample_splits: tuple[SplitFingerprint | None, SplitFingerprint | None] = (None, None),
     predictions: tuple[bytes | None, bytes | None] = (None, None),
     complete_slices: bool = False,
+    allow_aggregate_comparison: bool = False,
 ) -> ComparisonResult:
     if candidate.project_id != baseline.project_id or candidate.run_id == baseline.run_id:
         raise ValueError("baseline and candidate must be distinct runs in the same project")
@@ -122,13 +123,16 @@ def compare(
     evidence: list[Evidence] = []
     fields = {key: (getattr(baseline, key), getattr(candidate, key))
               for key in ("dataset_snapshot_id", "eval_protocol_version", "split_fingerprint")}
+    if baseline.test_n != candidate.test_n:
+        fields["test_n"] = (baseline.test_n, candidate.test_n)
     if baseline.task or candidate.task:
         fields["task"] = (_scope_task(baseline), _scope_task(candidate))
     old_labels, new_labels = baseline.label_names or {}, candidate.label_names or {}
     if any(old_labels[key] != new_labels[key] for key in old_labels.keys() & new_labels.keys()):
         fields["class_labels"] = (old_labels, new_labels)
     rows = tuple(prediction_rows(run, payload) for run, payload in zip((baseline, candidate), predictions))
-    if complete_slices and not all(rows) and _scope_task(baseline) == _scope_task(candidate) == "classification":
+    if (complete_slices and not allow_aggregate_comparison and not all(rows)
+            and _scope_task(baseline) == _scope_task(candidate) == "classification"):
         fields["prediction_artifacts"] = tuple("available" if side else None for side in rows)
     if all(rows):
         labels = tuple(digest(sorted((row.sample_id, row.question if isinstance(row, AnswerSample) else row.y_true)

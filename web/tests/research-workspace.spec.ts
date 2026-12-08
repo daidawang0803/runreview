@@ -5,9 +5,9 @@ import { resolve } from "node:path";
 const parent = process.env.RUNREVIEW_E2E_WORKSPACE_PARENT;
 const packages = resolve(process.env.RUNREVIEW_SAMPLE_DIR || "../artifacts/digits");
 
-test("connected folder keeps an explicit baseline and reviews the selected candidate", async ({ page }) => {
+test("connected folder previews the selected pair before review and can save a default later", async ({ page }) => {
   test.skip(!parent, "set RUNREVIEW_E2E_WORKSPACE_PARENT to the mounted host folder");
-  test.setTimeout(80_000);
+  test.setTimeout(100_000);
   const name = "e2e-research-" + Date.now().toString(36);
   const project = resolve(parent!, name);
   await mkdir(resolve(project, "experiments"), { recursive: true });
@@ -15,10 +15,10 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
   await page.goto("/#workspace");
   await page.getByRole("button", { name: "连接项目目录" }).click();
   await page.getByRole("button", { name: "连接 " + name, exact: true }).click();
-  const runs = page.getByRole("list", { name: "已同步实验" });
   await expect(page.getByRole("heading", { name })).toBeVisible();
-  await expect(runs).toHaveCount(0);
+  await expect(page.getByText("已识别 0 次运行")).toBeVisible();
   expect(await readFile(resolve(project, "train.py"), "utf8")).toBe("# original researcher file\n");
+  await page.getByText("项目资料与设置", {exact: true}).click();
   await page.getByRole("button", { name: "编辑研究设定" }).click();
   await page.getByLabel("研究问题").fill("新的树参数如何影响分类错误？");
   await page.getByLabel("主要指标").selectOption("macro_f1");
@@ -33,46 +33,67 @@ test("connected folder keeps an explicit baseline and reviews the selected candi
   }
 
   await publish("forest-leaf5");
-  await expect(runs.getByText("forest-leaf5", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("已识别 1 次运行")).toBeVisible({ timeout: 15_000 });
   const start = page.getByRole("button", { name: "生成实验复盘" });
   await expect(start).toBeDisabled();
-  await expect(page.getByLabel("项目基线")).toHaveValue("");
-  await page.getByLabel("项目基线").selectOption({ label: "forest-leaf5" });
-  await page.getByRole("button", { name: "保存为项目基线" }).click();
-  await expect(page.getByText(/当前基线 forest-leaf5/)).toBeVisible();
+  await expect(page.getByLabel("参照运行")).toHaveValue("");
   await publish("forest-full");
-  await expect(runs.getByText("forest-full", { exact: true })).toBeVisible({ timeout: 15_000 });
   await publish("forest-other-split");
-  await expect(runs.getByText("forest-other-split", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(runs.getByRole("listitem")).toHaveCount(3);
-  await page.reload();
-  await expect(page.getByText(/当前基线 forest-leaf5/)).toBeVisible();
-  expect(await readFile(resolve(project, "project/profile.toml"), "utf8")).toContain('baseline_run_id = "forest-leaf5"');
-  const projectId = await page.getByLabel("当前项目").inputValue();
-  const runsUrl = `/api/v1/projects/${projectId}/runs`;
-  const imported = await (await page.request.get(runsUrl)).json() as {id: string; run_id: string}[];
-  const stalePair = await page.request.post(`/api/v1/projects/${projectId}/reviews`, {data: {
-    baseline_id: imported.find(item => item.run_id === "forest-other-split")!.id,
-    candidate_id: imported.find(item => item.run_id === "forest-full")!.id,
-    mode: "research", use_project_baseline: true,
-  }});
-  expect(stalePair.status()).toBe(409);
-  await expect(page.getByLabel("本次候选")).toHaveValue("");
-  await expect(start).toBeDisabled();
-  await page.getByLabel("本次候选").selectOption({ label: "forest-full" });
+  await expect(page.getByText("已识别 3 次运行")).toBeVisible({ timeout: 15_000 });
+  await page.getByLabel("参照运行").selectOption({ label: "forest-leaf5" });
+  await page.getByLabel("本次运行").selectOption({ label: "forest-full" });
+  await expect(page.getByText("可以比较", {exact: true})).toBeVisible();
+  expect(await readFile(resolve(project, "project/profile.toml"), "utf8")).not.toContain("baseline_run_id");
   await start.click();
   await expect(page.getByRole("region", { name: "复盘摘要" }).getByRole("heading", {name: /Macro-F1/}))
     .toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "待验证问题" })).toBeVisible();
   const errors = page.getByRole("region", { name: "错分摘要" });
   await errors.getByLabel("真实类别").selectOption("1");
-  await expect(errors.getByLabel("真实类别")).toHaveValue("1");
   await expect(errors).toContainText(/召回从 \d+\/46 降到 \d+\/46/);
-  await expect(page.getByRole("region", { name: "复盘摘要" })).toContainText("forest-full");
-  await expect(page.getByRole("region", { name: "复盘摘要" })).toContainText("forest-leaf5");
+
   await page.getByRole("link", { name: "科研工作台" }).click();
-  await page.getByLabel("本次候选").selectOption({ label: "forest-other-split" });
+  await page.getByLabel("参照运行").selectOption({ label: "forest-leaf5" });
+  await page.getByText("比较选项", {exact: true}).click();
+  await page.getByRole("button", { name: "保存为默认参照" }).click();
+  await expect(page.getByText(/默认参照 forest-leaf5/)).toBeVisible();
+  const picker = page.getByLabel("当前项目");
+  await expect(picker.locator("option:checked")).toHaveText(name);
+  const projectId = await picker.inputValue();
+  await page.reload();
+  await expect(picker).toHaveValue(projectId);
+  const runsUrl = `/api/v1/projects/${projectId}/runs`;
+  const importedResponse = await page.request.get(runsUrl);
+  expect(importedResponse.ok()).toBeTruthy();
+  const imported = await importedResponse.json() as {id: string; run_id: string}[];
+  await expect(page.getByLabel("参照运行")).toHaveValue(imported.find(item => item.run_id === "forest-leaf5")!.id);
+  expect(await readFile(resolve(project, "project/profile.toml"), "utf8")).toContain('baseline_run_id = "forest-leaf5"');
+  const stalePair = await page.request.post(`/api/v1/projects/${projectId}/reviews`, {data: {
+    baseline_id: imported.find(item => item.run_id === "forest-other-split")!.id,
+    candidate_id: imported.find(item => item.run_id === "forest-full")!.id,
+    mode: "research", use_project_baseline: true,
+  }});
+  expect(stalePair.status()).toBe(409);
+
+  const metricsOnly = resolve(project, "experiments", "metrics-only");
+  await mkdir(metricsOnly);
+  const manifest = JSON.parse(await readFile(resolve(packages, "forest-full", "run.json"), "utf8"));
+  await writeFile(resolve(metricsOnly, "run.json"),
+    JSON.stringify({...manifest, run_id: "metrics-only", artifacts: {}}), "utf8");
+  await expect(page.getByLabel("本次运行").locator("option").filter({hasText: "metrics-only"}))
+    .toHaveCount(1, {timeout: 15_000});
+  await page.getByLabel("本次运行").selectOption({label: "metrics-only"});
+  await expect(page.getByText("可以比较汇总指标", {exact: true})).toBeVisible();
+  await expect(page.getByText(/本次运行「metrics-only」缺少逐样本预测/)).toBeVisible();
   await start.click();
+  await expect(page.getByRole("region", {name: "复盘摘要"})).toContainText("metrics-only");
+  await expect(page.getByText(/生成错分摘要需要两次实验的逐样本预测文件/)).toBeVisible();
+  await page.getByRole("link", {name: "科研工作台"}).click();
+
+  await page.getByLabel("本次运行").selectOption({ label: "forest-other-split" });
+  await expect(page.getByText("不可直接比较", { exact: true })).toBeVisible();
+  await expect(page.getByText(/只在参照运行中的样本/)).toBeVisible();
+  await page.getByRole("button", {name: "生成核对记录"}).click();
   await expect(page.getByText("不可直接比较", { exact: true })).toBeVisible({timeout: 15_000});
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
 });

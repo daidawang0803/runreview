@@ -8,7 +8,8 @@ from sqlalchemy import and_, create_engine, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
-from .contracts import AnswerSample, Registry, RuleSet, Run, digest, known_split_fingerprint
+from .contracts import AnswerSample, Registry, RuleSet, Run, SplitFingerprint, digest, known_split_fingerprint
+from .readiness import inspect_pair
 from .sample_review import analyze_samples
 from .schema import artifacts, evidence, events, projects, reports, research_workspaces, reviews, rules, runs, schedules
 from .settings import Settings
@@ -92,6 +93,34 @@ class Repository:
                 for row in result
             ]
 
+    def _workspace_rules(self, config: dict, workspace_profile: dict | None) -> dict:
+        primary = (workspace_profile or {}).get("primary_metric")
+        return config | {"primary_metric": primary} if primary in {spec.key for spec in self.registry.metrics} else config
+
+    def comparison_readiness(self, project_id: str, baseline_id: str, candidate_id: str) -> dict:
+        if baseline_id == candidate_id:
+            raise Problem(422, "SAME_RUN", "请选择两次不同的实验。")
+        with self.engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+            project = self.require_project(conn, project_id)
+            query = select(runs.c.id, runs.c.manifest, runs.c.verified_split, artifacts.c.payload).outerjoin(
+                artifacts, runs.c.id == artifacts.c.run_id,
+            ).where(runs.c.project_id == project_id, runs.c.id.in_((baseline_id, candidate_id)))
+            by_id = {row.id: row for row in conn.execute(query)}
+            if len(by_id) != 2:
+                raise Problem(404, "RUN_NOT_FOUND", "找不到该项目下的参照或本次运行。")
+            config = conn.execute(select(rules.c.config).where(
+                rules.c.project_id == project_id, rules.c.version == project["active_rule_version"],
+            )).scalar_one()
+            profile = conn.scalar(select(research_workspaces.c.profile).where(research_workspaces.c.project_id == project_id))
+        before, after = by_id[baseline_id], by_id[candidate_id]
+        selected_rules = RuleSet.model_validate(self._workspace_rules(config, profile))
+        splits = tuple(SplitFingerprint.model_validate(row.verified_split) if row.verified_split else None
+                       for row in (before, after))
+        return inspect_pair(
+            Run.model_validate(before.manifest), Run.model_validate(after.manifest),
+            selected_rules, self.registry, splits=splits, predictions=(before.payload, after.payload),
+        )
+
     def create_review(self, project_id: str, baseline_id: str, candidate_id: str, provider_override: str | None = None,
                       *, research: bool = False, preferences=(), preference_owner: str | None = None,
                       use_project_baseline: bool = False, saved_output_preference: str | None = None):
@@ -131,9 +160,7 @@ class Repository:
             raise Problem(422, "WORKSPACE_REQUIRED", "请先连接科研项目目录")
         if workspace is not None:
             snapshot["workspace"] = workspace["profile"]
-            primary = workspace["profile"].get("primary_metric")
-            if primary in {metric.key for metric in self.registry.metrics}:
-                snapshot["rules"] = rule_version | {"primary_metric": primary}
+            snapshot["rules"] = self._workspace_rules(rule_version, workspace["profile"])
         if use_project_baseline:
             pinned = workspace["profile"].get("baseline_run_id")
             if not pinned or pinned != inputs[baseline_id]:
@@ -142,6 +169,8 @@ class Repository:
         if research:
             from .research_agent import PROMPT_HASH
 
+            if not use_project_baseline:
+                snapshot.update(complete_slices=True, allow_aggregate_comparison=True)
             snapshot["research"] = {"directory": workspace["directory"], "papers": workspace["papers"],
                                     "pipeline_version": "research-graph-v4",
                                     "prompt_hash": PROMPT_HASH,

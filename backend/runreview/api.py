@@ -172,6 +172,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/research/workspaces")
     def research_workspaces():
         return {"enabled": workspace is not None, "workspaces": workspace.list() if workspace else [],
+                "model_available": bool(repo.settings.model_provider == "openai" and repo.settings.model_base_url
+                                        and os.getenv("RUNREVIEW_MODEL_API_KEY")),
                 "metrics": [{"key": item.key, "name": item.name, "task": item.task} for item in repo.registry.metrics]}
 
     @app.get("/api/v1/research/folders")
@@ -309,6 +311,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get(project + "/reviews")
     def list_reviews(project_id: Key, limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0):
         return repo.list_reviews(project_id, limit, offset)
+
+    @app.get(project + "/comparison-readiness")
+    def comparison_readiness(project_id: Key, baseline_id: UUID, candidate_id: UUID):
+        return repo.comparison_readiness(project_id, str(baseline_id), str(candidate_id))
 
     @app.get("/api/v1/reviews/{review_id}/location")
     def review_location(review_id: UUID):

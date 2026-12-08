@@ -7,6 +7,7 @@ import sys
 
 from .comparison import compare
 from .contracts import Registry, RuleSet, known_split_fingerprint, read_package
+from .readiness import inspect_pair
 from .reporting import build_report
 
 
@@ -21,16 +22,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="runreview")
     commands = parser.add_subparsers(dest="command", required=True)
     review = commands.add_parser("compare")
+    validate = commands.add_parser("validate", help="Check whether two exported runs can be compared.")
     workspace = commands.add_parser("workspace-init", help="Initialize the three research folders.")
     workspace.add_argument("directory", type=Path)
     sync = commands.add_parser("mlflow-export", help="Publish a completed MLflow run to a workspace.")
     sync.add_argument("tracking_uri")
     sync.add_argument("run_id")
     sync.add_argument("experiments", type=Path)
-    review.add_argument("baseline", type=Path)
-    review.add_argument("candidate", type=Path)
-    review.add_argument("--rules", type=Path, default=Path("config/default-rules.json"))
-    review.add_argument("--registry", type=Path, default=Path("config/metrics-v1.json"))
+    for pair in (review, validate):
+        pair.add_argument("baseline", type=Path)
+        pair.add_argument("candidate", type=Path)
+        pair.add_argument("--rules", type=Path, default=Path("config/default-rules.json"))
+        pair.add_argument("--registry", type=Path, default=Path("config/metrics-v1.json"))
     review.add_argument("--format", choices=["json", "text"], default="json")
     args = parser.parse_args(argv)
     try:
@@ -49,6 +52,11 @@ def main(argv: list[str] | None = None) -> int:
         candidate, candidate_split, candidate_preds = load_package(args.candidate)
         rules = RuleSet.model_validate_json(args.rules.read_bytes())
         registry = Registry.model_validate_json(args.registry.read_bytes())
+        if args.command == "validate":
+            check = inspect_pair(baseline, candidate, rules, registry,
+                                 splits=(baseline_split, candidate_split), predictions=(baseline_preds, candidate_preds))
+            print(json.dumps(check, ensure_ascii=False, indent=2))
+            return 0 if check["status"] == "comparable" else 1
         result = compare(candidate, baseline, rules, registry, sample_splits=(baseline_split, candidate_split),
                          predictions=(baseline_preds, candidate_preds))
         report = build_report(result, inputs=(baseline, candidate), registry=registry)

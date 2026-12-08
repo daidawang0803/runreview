@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from runreview.comparison import compare
 from runreview.contracts import Architecture, Registry, RuleSet, Run, split_fingerprint
+from runreview.readiness import inspect_pair
 from runreview.reporting import Finding, build_report
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,31 @@ def rule_set(primary="accuracy", metric="recall", group="label_8", threshold="0.
             "regression_threshold": threshold, "min_support": 50 if group else None,
         }],
     })
+
+def test_comparison_readiness_lists_both_sides_and_accepts_verified_aggregates():
+    old_ids, new_ids = ["a", "b", "c"], ["b", "d"]
+    baseline = make_run("baseline", test_n=3, split_fingerprint=split_fingerprint(old_ids), slice_metrics={})
+    candidate = make_run("candidate", test_n=2, split_fingerprint=split_fingerprint(new_ids), slice_metrics={})
+
+    def rows(ids):
+        return "\n".join(json.dumps({"sample_id": key, "y_true": 0, "y_pred": 0}) for key in ids).encode()
+
+    readiness = inspect_pair(baseline, candidate, rule_set(), REGISTRY, splits=(None, None),
+                             predictions=(rows(old_ids), rows(new_ids)))
+    assert readiness["status"] == "incompatible"
+    assert set(readiness["reasons"]) == {"split_fingerprint_mismatch", "test_n_mismatch"}
+    assert readiness["sample_diff"] == {
+        "baseline_only": 2, "candidate_only": 1, "baseline_examples": ["a", "c"], "candidate_examples": ["d"],
+    }
+    same_scope = baseline.model_copy(update={"run_id": "metrics-only"})
+    readiness = inspect_pair(baseline, same_scope, rule_set(), REGISTRY, splits=(None, None),
+                             predictions=(None, None))
+    assert readiness["status"] == "comparable"
+    assert not readiness["sides"]["candidate"]["has_predictions"]
+    assert readiness["primary_check"] is None
+    assert compare(same_scope, baseline, rule_set(), REGISTRY, complete_slices=True).status == "unverified"
+    assert compare(same_scope, baseline, rule_set(), REGISTRY,
+                   complete_slices=True, allow_aggregate_comparison=True).status == "comparable"
 
 
 def test_tradeoff_retains_low_support_and_linked_evidence():

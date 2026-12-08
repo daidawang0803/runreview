@@ -22,7 +22,7 @@ python scripts/prepare_research_demo.py research-workspaces/digits-study candida
 python scripts/generate_digits.py --only forest-full --tracking-uri sqlite:///tracking.db --output research-workspaces/digits-study/experiments
 ```
 
-在首页选 `forest-leaf5` 并点「保存为项目基线」，再选 `forest-full` 为本次候选。「仅对比指标」会显示两个同划分 run 的正式差值。参考论文第 5 页 Table 2 的 97.30% 是另一套划分与随机种子下的平均值，单列参考差值。尝试 `--only forest-paper-rf --output research-workspaces/digits-study/experiments` 可生成按公开描述使用 300 棵树、`sqrt` 特征、完整长成树的本地复现。它保留本项目的测试划分，可选为正式对比的基线。
+在首页以 `forest-leaf5` 为参照运行、`forest-full` 为本次运行。看到「可以比较」后，在「比较选项」点「仅对比指标」可以查看同划分的正式差值。参考论文第 5 页 Table 2 的 97.30% 是另一套划分与随机种子下的平均值，单列参考差值。尝试 `--only forest-paper-rf --output research-workspaces/digits-study/experiments` 可生成按公开描述使用 300 棵树、`sqrt` 特征、完整长成树的本地复现。它保留本项目的测试划分，可选为正式对比的参照。
 
 配置受授权的百炼 Chat Completions 和嵌入接口后，公开演示配置允许模型读取相关片段。选择候选并点击「生成实验复盘」。在「错分摘要」里切换真实类别，查看召回变化、新增错分数量和主要流向。在「下一步验证」查看通过核验的论文线索，或者打开证据不足时列出的待验证问题。打开引用可跳到原 PDF 的物理页。「记录到项目 Wiki」会写出 Markdown 方法卡，状态可记录计划验证、已试和放弃，并链接回论文与实验报告。
 
