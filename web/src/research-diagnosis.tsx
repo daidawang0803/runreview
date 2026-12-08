@@ -73,14 +73,19 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
     {suggestion && <article className="research-proposal">
       <h3>{suggestion.variable}</h3>
       <dl>
-        <div><dt>为什么查这一项</dt><dd>{suggestion.observation}</dd></div>
-        {suggestion.paper_method && <div><dt>论文怎么做</dt><dd>{suggestion.paper_method}</dd></div>}
-        <div><dt>用到本项目的条件</dt><dd>{suggestion.transferable_if}</dd></div>
+        <div><dt>本轮建议优先复核</dt><dd>{suggestion.observation}</dd></div>
+        <div>
+          <dt>{suggestion.paper_method ? "参考论文采用的方法" : "参考论文原文"}</dt>
+          <dd>
+            {suggestion.paper_method && <p>{suggestion.paper_method}</p>}
+            <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
+              {suggestion.citation.title} · 第 {suggestion.citation.page} 页
+            </a>
+            <details><summary>查看引用原文</summary><blockquote>{suggestion.quote}</blockquote></details>
+          </dd>
+        </div>
+        <div><dt>本项目的适用条件</dt><dd>{suggestion.transferable_if}</dd></div>
       </dl>
-      <a href={pdf(base, suggestion.citation)} target="_blank" rel="noreferrer">
-        {suggestion.citation.title} · 第 {suggestion.citation.page} 页
-      </a>
-      <details><summary>查看引用原文</summary><blockquote>{suggestion.quote}</blockquote></details>
       <div className="inline">{suggestion.evidence_ids.map(id => evidence(id))}
         {canRevisit && !isMethodTrial && <button className="quiet" onClick={() => selectTarget({ kind: "suggestion", index: 0 })}>反馈这条建议</button>}
         {!isMethodTrial && <SaveToWiki review={reviewPath} index={0} />}
