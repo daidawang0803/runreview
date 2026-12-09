@@ -72,6 +72,8 @@ Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL
 
 在验证草案或已保存的计划中，点「生成 Agent 提示词」可预览并复制 Goal。在科研训练代码仓里把它交给编码 Agent，跑完后把两组运行关联回这条计划。
 
+在「科研工作台 → 项目资料与设置 → 编辑研究设定」开启「仅复核已有结果」，可暂停新训练方案及其 Goal 导出。新复盘的「复盘轨迹」按阶段展示采用的设定、处理结果、证据和实际模型用量。
+
 ## 跑通第一份报告
 
 先创建项目下的 `artifacts` 目录，再生成公开 Digits 样例并复制到项目目录。这些实验使用固定划分下的真实训练结果。[scikit-learn Digits 数据](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html)

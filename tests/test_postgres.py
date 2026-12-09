@@ -151,6 +151,29 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
         trial_plan = next(item for item in client.get(endpoint).json() if item["id"] == from_trial.json()["plan_id"])
         assert trial_plan["spec"]["source_text"] == trial["variable"]
 
+        version = client.get(url + "/context/profile").json()["version"]
+        policy = client.put(url + "/research-profile", json={"expected": version, "question": "复查已有流量预测",
+            "primary_metric": "macro_f1", "allow_external_model": True, "review_saved_outputs_only": True})
+        assert policy.is_success, policy.text
+        assert client.get(source).json()["training_plan_blocked"]
+        denied = client.post(endpoint, json=plan)
+        assert denied.status_code == 409 and denied.json()["code"] == "PROJECT_REVIEW_ONLY"
+        revised = client.post(source + "/feedback", json={"text": "请提出重新训练方案", "prefer_saved_outputs": False})
+        assert revised.status_code == 202, revised.text
+        assert Worker(repo).run_one()
+        result = client.get(f"{url}/reviews/{revised.json()['review_id']}").json()
+        diagnosis = result["report"]["research_diagnosis"]
+        assert result["model_calls"] == 0
+        assert diagnosis["reason_code"] == "project_saved_outputs_only" and diagnosis["policy_source"] == "project"
+        assert "已保存的预测" in diagnosis["pending_questions"][0]["variable"]
+        assert not diagnosis["suggestions"] and not diagnosis.get("method_trial")
+        steps = diagnosis["trace_steps"]
+        assert [step["id"] for step in steps] == ["scope", "choose", "collect", "literature", "draft"]
+        assert "项目限制" in steps[0]["inputs"][0]
+        assert "local-errors" in steps[2]["evidence_ids"]
+        assert steps[3]["status"] == "skipped" and not steps[3]["paper_ids"]
+        assert all(step["duration_ms"] >= 0 and not step["model_calls"] for step in steps)
+
 
 def test_public_literature_is_imported_explicitly_and_review_can_focus_on_it(application, tmp_path, monkeypatch):
     from hashlib import sha256

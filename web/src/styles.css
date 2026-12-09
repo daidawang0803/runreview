@@ -72,6 +72,18 @@ small { font-size: .8rem; color: var(--muted); }
 .literature-source { display: block; }
 .goal-handoff { display: grid; gap: 6px; margin: 8px 0; }
 .goal-handoff textarea { width: 100%; }
+.trace-workbench { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); gap: 12px; margin-block: 10px; }
+.trace-stages { display: grid; align-content: start; gap: 5px; list-style: none; padding: 0; margin: 0; }
+.trace-stage { display: grid; width: 100%; min-height: 44px; gap: 2px; text-align: left; }
+.trace-stage[aria-pressed="true"] { border-color: var(--accent); background: var(--paper); }
+.trace-inspector { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.trace-inspector h4 { margin: 0 0 4px; }
+.trace-inspector dl { display: grid; gap: 8px; margin: 10px 0; }
+.trace-inspector dt { font-weight: 600; }
+.trace-inspector dd { margin: 0; }
+.trace-inspector ul { margin: 4px 0; padding-inline-start: 18px; }
+.trace-versions { margin-top: 6px; }
+@media (max-width: 720px) { .trace-workbench { grid-template-columns: minmax(0, 1fr); } }
 .research-feedback { border-top: 1px solid var(--border); padding-top: 10px; }
 .research-feedback h3 { font-size: 1rem; margin: 0 0 6px; }
 .research-feedback > p + p { margin-top: 4px; }

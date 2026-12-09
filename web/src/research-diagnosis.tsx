@@ -3,6 +3,7 @@ import { reviewHref, type Check, type Diagnosis, type FeedbackTarget } from "./a
 import { ReportFeedback } from "./report-feedback";
 import { SaveToWiki } from "./research-context";
 import { LiteratureSearch } from "./literature-search";
+import { ReviewTrace } from "./review-trace";
 import { ValidationPlans, type PlanOrigin, type SourcePair } from "./validation-plans";
 
 const statuses: Record<string, string> = {
@@ -12,13 +13,14 @@ const statuses: Record<string, string> = {
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
 
-export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSampleSummary, pair, checks }: {
+export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSampleSummary, pair, checks, trainingPlanBlocked }: {
   report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSampleSummary: (label: number | null) => void;
-  pair: SourcePair; checks: Check[];
+  pair: SourcePair; checks: Check[]; trainingPlanBlocked?: boolean;
 }) {
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
   const feedbackPanel = useRef<HTMLDetailsElement>(null);
   const canRevisit = report.status !== "scope_unverified";
+  const allowTraining = !trainingPlanBlocked && report.status !== "local_review";
   const config = report.facts.find(item => item.id === "local-config")?.data;
   const changedKeys = config && typeof config === "object" ? Object.keys(config) : [];
   const parameter = changedKeys.length === 1 ? changedKeys[0] : undefined;
@@ -73,6 +75,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
     <div className="panel-title"><h2>下一步验证</h2><span className="badge">{statuses[report.status] || report.status}</span></div>
     {report.reason && <p>{report.reason.startsWith("原文可定位") ?
       `检索到 ${report.excerpts.length} 段论文片段，草案未通过引文或实验方案核验。` : report.reason}</p>}
+    {trainingPlanBlocked && report.policy_source !== "project" && <p className="muted">当前项目仅复核已有结果，已暂停创建新训练计划和导出 Goal。</p>}
     {suggestion && <article className="research-proposal">
       <h3>{suggestion.variable}</h3>
       <dl>
@@ -102,7 +105,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
     </section>}
     {canRevisit && <LiteratureSearch key={`literature-${reviewId}`} base={base} pair={pair} initialQuery={initialQuery} />}
     {canRevisit && <ValidationPlans key={reviewId} path={reviewPath + "/validation-plans"} base={base}
-      pair={pair} checks={checks} draft={draft} />}
+      pair={pair} checks={checks} draft={allowTraining ? draft : null} allowTraining={allowTraining} />}
     {(suggestion ? questions.length > 0 : questions.length > 1) && <details>
       <summary>{suggestion ? "查看现有结果的复核线索" : "查看其他复核线索"}</summary>
       <ul className="findings">{questions.map((item, i) => (suggestion || i > 0) && showQuestion(item, i))}</ul>
@@ -136,13 +139,9 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <p>{report.constraints.join(" · ")}</p>
       <p>{report.preferences.join(" · ")}</p>
     </details>}
-    <details><summary>调查过程和版本</summary>
-      <ol>{report.trace.map((item, i) => <li key={i}>{item}</li>)}</ol>
-      <p>{report.model || "本地规则"} · {report.search_method === "hybrid" ? "混合检索" : "全文检索"}</p>
-      <p>{report.prompt_version}{report.prompt_hash && " · " + report.prompt_hash.slice(0, 12)} · {report.index_version} · 语料 {report.corpus_version.slice(0, 12)}</p>
-      {report.profile_version && <p>项目设定 {report.profile_version.slice(0, 12)} · 研究笔记 {report.notes_version?.slice(0, 12)}</p>}
-      <p>向量请求 {report.embedding_requests} 次 · {report.embedding_tokens} Token</p>
-      {report.notes.map((note, i) => <p key={i}>{note}</p>)}
-    </details>
+    <ReviewTrace key={`trace-${reviewId}`} report={report} evidence={id => evidence(id)} paper={id => {
+      const item = report.excerpts.find(excerpt => excerpt.id === id);
+      return item && <a href={pdf(base, item)} target="_blank" rel="noreferrer">{item.title} · 第 {item.page} 页</a>;
+    }} />
   </section>;
 }

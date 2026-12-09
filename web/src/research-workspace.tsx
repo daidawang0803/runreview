@@ -9,7 +9,7 @@ type Metric = { key: string; name: string; task: string | null };
 export type Workspace = {
   project_id: string; directory: string; baseline_id: string | null;
   profile: { name: string; task: string; question: string; target_venue: string; primary_metric: string; constraints: string[];
-    profile_version?: string; baseline_run_id?: string | null; allow_external_model?: boolean };
+    profile_version?: string; baseline_run_id?: string | null; allow_external_model?: boolean; review_saved_outputs_only?: boolean };
   papers: { name: string; path: string; source?: PaperSource }[];
   issues: { path: string; message: string }[];
   synced_at: string | null;
@@ -128,7 +128,7 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
   const available = [...runs, ...olderRuns.filter(run => !runs.some(latest => latest.id === run.id))];
   const pinned = workspace.baseline_id && profile.baseline_run_id
     ? { id: workspace.baseline_id, run_id: profile.baseline_run_id } : null;
-  const modelStatus = !modelAvailable ? "本地复盘 · 模型服务待配置" :
+  const modelStatus = profile.review_saved_outputs_only ? "项目仅复核已有结果" : !modelAvailable ? "本地复盘 · 模型服务待配置" :
     profile.allow_external_model ? "项目已允许模型分析" : "本地复盘 · 项目未开启模型分析";
 
   async function saveBaseline(id: string) {
@@ -209,6 +209,7 @@ function ProjectSetup({ base, profile, metrics, refresh }: { base: string; profi
   const [question, setQuestion] = useState("");
   const [metric, setMetric] = useState("");
   const [external, setExternal] = useState(false);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -219,6 +220,7 @@ function ProjectSetup({ base, profile, metrics, refresh }: { base: string; profi
     setQuestion(profile.question);
     setMetric(options.some(item => item.key === profile.primary_metric) ? profile.primary_metric : "");
     setExternal(!!profile.allow_external_model);
+    setReviewOnly(!!profile.review_saved_outputs_only);
     setNotice("");
     setError("");
     setEditing(true);
@@ -229,7 +231,8 @@ function ProjectSetup({ base, profile, metrics, refresh }: { base: string; profi
     setBusy(true);
     setError("");
     try {
-      await api(base + "/research-profile", json("PUT", { expected: version, question, primary_metric: metric, allow_external_model: external }));
+      await api(base + "/research-profile", json("PUT", { expected: version, question, primary_metric: metric,
+        allow_external_model: external, review_saved_outputs_only: reviewOnly }));
       await refresh();
       setEditing(false);
       setNotice("研究设定已保存");
@@ -248,10 +251,13 @@ function ProjectSetup({ base, profile, metrics, refresh }: { base: string; profi
         <option value="">选择主要指标</option>{options.map(item => <option key={item.key} value={item.key}>{item.name || item.key}</option>)}
       </select></label>
       <label className="research-check"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)} />允许模型分析实验和论文片段</label>
+      <label className="research-check"><input type="checkbox" checked={reviewOnly} onChange={event => setReviewOnly(event.target.checked)} />仅复核已有结果</label>
+      {reviewOnly && <small>后续复盘只检查已导入的指标和预测，暂停生成新训练草案和 Goal。</small>}
       <button className="primary" disabled={busy || !metric || !question.trim()}>保存研究设定</button>
     </form> : <>
       <p className="research-question">{profile.question || "填写这项研究要回答的问题。"}</p>
       <dl className="research-meta"><div><dt>主要指标</dt><dd>{options.find(item => item.key === profile.primary_metric)?.name || profile.primary_metric}</dd></div>
+        {profile.review_saved_outputs_only && <div><dt>复盘范围</dt><dd>仅复核已有结果</dd></div>}
         {profile.target_venue && <div><dt>投稿目标</dt><dd>{profile.target_venue}</dd></div>}</dl>
     </>}
     {!!profile.constraints.length && <ul>{profile.constraints.map(constraint => <li key={constraint}>{constraint}</li>)}</ul>}

@@ -163,6 +163,8 @@ class Repository:
         if workspace is not None:
             snapshot["workspace"] = workspace["profile"]
             snapshot["rules"] = self._workspace_rules(rule_version, workspace["profile"])
+            if not research and workspace["profile"].get("review_saved_outputs_only"):
+                snapshot["profile"] = profile | {"provider": "off"}
         if use_project_baseline:
             pinned = workspace["profile"].get("baseline_run_id")
             if not pinned or pinned != inputs[baseline_id]:
@@ -221,8 +223,11 @@ class Repository:
                             if key not in {"preferences", "preference_owner", "saved_output_preference"}}
             snapshot = source["snapshot"] | {
                 "research": research, "profile": self.settings.profile(),
-                "workspace": source["snapshot"]["workspace"] | {"allow_external_model": bool(
-                    (workspace or {}).get("allow_external_model"))},
+                "workspace": source["snapshot"]["workspace"] | {
+                    "allow_external_model": bool((workspace or {}).get("allow_external_model")),
+                    "review_saved_outputs_only": bool((workspace or {}).get("review_saved_outputs_only") or
+                                                      source["snapshot"]["workspace"].get("review_saved_outputs_only")),
+                },
             }
             return self._insert_review(conn, project_id, source["baseline_id"], source["candidate_id"],
                                        source["rule_version"], snapshot)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 import logging
 import os
 from pathlib import Path
@@ -89,6 +89,7 @@ class ProjectProfileInput(Contract):
     question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8000)]
     primary_metric: Key
     allow_external_model: bool
+    review_saved_outputs_only: bool | None = None
 
 
 class ProjectBaselineInput(Contract):
@@ -236,6 +237,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise Problem(404, "WORKSPACE_NOT_FOUND", "找不到已连接的项目目录")
         return workspace.connected(project_id)
 
+    def current_workspace_profile(project_id: str) -> dict:
+        return workspace.profile(project_id) if workspace else {}
+
     @app.put(project + "/research-profile")
     def save_research_profile(project_id: Key, body: ProjectProfileInput):
         root = project_directory(project_id)
@@ -243,7 +247,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             task = load_profile(root).task
             if not any(metric.key == body.primary_metric and metric.task in (None, task) for metric in repo.registry.metrics):
                 raise Problem(422, "METRIC_NOT_AVAILABLE", "请选择当前研究任务支持的主要指标")
-            result = update_profile_fields(root, project_id, body.expected, body.model_dump(exclude={"expected"}))
+            result = update_profile_fields(root, project_id, body.expected, body.model_dump(exclude={"expected"}, exclude_none=True))
             workspace.scan()
         return {"version": result["version"]}
 
@@ -380,9 +384,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         owner = researcher(request)
         personal = []
         if owner and workspace and body.mode == "research" and preferences.enabled:
-            profile = next((item["profile"] for item in workspace.list() if item["project_id"] == project_id), {})
+            profile = current_workspace_profile(project_id)
             personal = preferences.shortlist(owner, profile.get("task", "classification"),
-                                             semantic=profile.get("allow_external_model", False))
+                                             semantic=profile.get("allow_external_model", False) and
+                                             not profile.get("review_saved_outputs_only", False))
         review_id, created = repo.create_review(project_id, str(body.baseline_id), str(body.candidate_id), override,
                                                research=body.mode == "research", preferences=[p["text"] for p in personal],
                                                preference_owner=digest(str(owner)) if personal else None,
@@ -407,6 +412,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         result = repo.details(project_id, str(review_id), before_event)
         diagnosis = (result["report"] or {}).get("research_diagnosis")
         if diagnosis:
+            result["training_plan_blocked"] = bool(current_workspace_profile(project_id).get("review_saved_outputs_only"))
             viewer = digest(str(researcher(request)))
             owner = diagnosis.pop("preference_owner", None)
             if owner and owner != viewer:
@@ -431,7 +437,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post(plan_route)
     def save_validation_plan(project_id: Key, review_id: UUID, body: PlanInput):
-        return {"plan_id": validation.create(project_id, str(review_id), body)}
+        with workspace.edit_lock() if workspace else nullcontext():
+            if current_workspace_profile(project_id).get("review_saved_outputs_only"):
+                raise Problem(409, "PROJECT_REVIEW_ONLY", "当前项目只复核已有结果，暂停创建训练计划")
+            return {"plan_id": validation.create(project_id, str(review_id), body)}
 
     @app.post(plan_route + "/{plan_id}/attempts", status_code=202)
     def attach_validation_run(project_id: Key, review_id: UUID, plan_id: UUID, body: AttemptInput):

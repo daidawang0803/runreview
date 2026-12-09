@@ -96,4 +96,21 @@ test("connected folder previews the selected pair before review and can save a d
   await page.getByRole("button", {name: "生成核对记录"}).click();
   await expect(page.getByText("不可直接比较", { exact: true })).toBeVisible({timeout: 15_000});
   await expect(page.getByText(/模型调用\s*0/)).toBeVisible();
+
+  await page.getByRole("link", { name: "科研工作台" }).click();
+  await page.getByText("项目资料与设置", { exact: true }).click();
+  await page.getByRole("button", { name: "编辑研究设定" }).click();
+  await page.getByLabel("仅复核已有结果", { exact: true }).check();
+  await page.getByRole("button", { name: "保存研究设定" }).click();
+  await expect(page.getByText("研究设定已保存")).toBeVisible();
+  await page.getByLabel("本次运行").selectOption({ label: "forest-full" });
+  await start.click();
+  const diagnosis = page.getByRole("region", { name: "研究诊断" });
+  await expect(diagnosis.getByText(/项目已开启「仅复核已有结果」/)).toBeVisible();
+  await expect(diagnosis.getByRole("button", { name: "生成 Agent 提示词" })).toHaveCount(0);
+  await diagnosis.getByText("复盘轨迹", { exact: true }).click();
+  const inspector = diagnosis.getByRole("region", { name: "阶段详情" });
+  await expect(inspector).toContainText("项目限制 · 仅复核已有结果");
+  await diagnosis.getByRole("button", { name: /检索论文原文.*跳过/ }).click();
+  await expect(inspector).toContainText("沿用已有预测的复核流程");
 });

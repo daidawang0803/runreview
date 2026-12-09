@@ -95,6 +95,8 @@ class ValidationPlans:
             if conn.scalar(select(runs.c.id).where(runs.c.id == baseline_id, runs.c.project_id == project_id)) is None:
                 raise Problem(422, "PLAN_BASELINE_MISMATCH", "请选择当前项目里的验证基线。")
             diagnosis = report["research_diagnosis"]
+            if diagnosis.get("status") == "local_review":
+                raise Problem(409, "PLAN_REVIEW_ONLY", "这次复盘只核对已有结果")
             if body.source_kind == "method_trial":
                 entries = [diagnosis["method_trial"]] if diagnosis.get("method_trial") else []
             else:

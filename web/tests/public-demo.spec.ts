@@ -76,6 +76,10 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(goal).toHaveValue(/验证基线：cnn-lstm-unweighted/);
   await expect(goal).toHaveValue(/只改一个因素：class_weight/);
   await expect(goal).toHaveValue(/experiments\/.*run\.json.*predictions\.jsonl/);
+  await expect(goal).toHaveValue(/分开报告实际执行的验证集与冻结测试集结果/);
+  await expect(goal).toHaveValue(/复现信息从成功的执行记录逐字提取/);
+  await expect(goal).toHaveValue(/另用工具读取已落盘的产物/);
+  await expect(goal).toHaveValue(/方向不一致，稳定性待验证/);
   await planSection.getByRole("button", { name: "收起提示词" }).click();
   if (process.env.RUNREVIEW_DEMO_SCREENSHOT) {
     await diagnosis.screenshot({ path: process.env.RUNREVIEW_DEMO_SCREENSHOT, animations: "disabled" });

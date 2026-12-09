@@ -45,8 +45,8 @@ function judgeDraft(draft: PlanOrigin, target?: Check, guard?: Check, extra?: Ch
     `验证集上检查${measure}这一现象能否复现，同时记录${guards}的变化。`;
 }
 
-export function ValidationPlans({ path, base, pair, checks, draft }: {
-  path: string; base: string; pair: SourcePair; checks: Check[]; draft: PlanOrigin | null;
+export function ValidationPlans({ path, base, pair, checks, draft, allowTraining }: {
+  path: string; base: string; pair: SourcePair; checks: Check[]; draft: PlanOrigin | null; allowTraining: boolean;
 }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [editing, setEditing] = useState(false);
@@ -127,9 +127,9 @@ export function ValidationPlans({ path, base, pair, checks, draft }: {
         <div><dt>固定条件</dt><dd>{plan.spec.controls}</dd></div>
         <div><dt>判读条件</dt><dd>{plan.spec.criterion}</dd></div>
       </dl>
-      <AgentGoal details={{...plan.spec, baseline: plan.baseline_run, target: label(plan.spec.target), guards: plan.spec.guards.map(label),
+      {allowTraining && <AgentGoal details={{...plan.spec, baseline: plan.baseline_run, target: label(plan.spec.target), guards: plan.spec.guards.map(label),
         reference: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.reference : undefined,
-        applicability: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.applicability : undefined}} />
+        applicability: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.applicability : undefined}} />}
       <details onToggle={event => { if (event.currentTarget.open && runs.length === 0) void loadRuns(); }}>
         <summary>关联新实验</summary>
         <div className="inline"><button className="quiet" onClick={() => void loadRuns()} disabled={busy}>刷新实验列表</button>

@@ -399,7 +399,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
           </div>}
           {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
             pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
-            showSampleSummary={showSampleSummary} />}
+            showSampleSummary={showSampleSummary} trainingPlanBlocked={review.training_plan_blocked} />}
           {report && <details className="panel report-details listing">
             <summary>指标与证据</summary>
             {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围，详情见「规则检查与调查记录」。</p> :

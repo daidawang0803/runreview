@@ -45,6 +45,7 @@ class WorkspaceProfile(Contract):
     constraints: list[str] = Field(default_factory=list, max_length=30)
     primary_metric: Key = "accuracy"
     allow_external_model: bool = False
+    review_saved_outputs_only: bool = False
     baseline_run_id: Key | None = None
 
 
@@ -205,6 +206,10 @@ class WorkspaceSync:
             ))
             query = select(research_workspaces, baseline.c.id.label("baseline_id")).select_from(scoped)
             return [dict(row) for row in conn.execute(query.order_by(research_workspaces.c.directory)).mappings()]
+
+    def profile(self, project_id: str) -> dict:
+        with self.repo.engine.connect() as conn:
+            return conn.scalar(select(research_workspaces.c.profile).where(research_workspaces.c.project_id == project_id)) or {}
 
     def connected(self, project_id: str) -> Path:
         with self.repo.engine.connect() as conn:
