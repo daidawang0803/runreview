@@ -41,6 +41,15 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(errors).toContainText("复核时可以先看 P2P 被判为 VPN-P2P 的这组");
   await expect(page.getByText("查看错分清单", {exact: true})).toHaveCount(0);
   const diagnosis = page.getByRole("region", { name: "研究诊断" });
+  const trace = page.getByRole("region", { name: "复盘轨迹" });
+  const toggle = trace.getByRole("button", { name: "复盘轨迹" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await brief.getByRole("button", { name: "查看复盘轨迹" }).click();
+  await expect(trace).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(trace.getByRole("region", { name: "阶段详情" })).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await brief.getByRole("button", { name: "查看下一步验证" }).click();
   await expect(diagnosis).toBeFocused();
   const focus = diagnosis.getByRole("region", { name: "优先复核" });
@@ -53,8 +62,14 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await page.route("**/literature/search", async route => {
     searchRequests.push(route.request().postDataJSON().query);
     await route.fulfill({ json: { source: "OpenAlex", items: [
-      { id: "W123", title: "Open full text", authors: [], year: 2025, url: "https://openalex.org/W123", pdf_url: "https://arxiv.org/pdf/1911.12046" },
+      { id: "W123", title: "Open full text", authors: [], year: 2025, url: "https://openalex.org/W123",
+        pdf_url: "https://arxiv.org/pdf/1911.12046", brief: {
+          problem: {text: "训练集类别不平衡", excerpt: "We address class imbalance."},
+          method: {text: "少数类重采样", excerpt: "We resample minority examples."},
+        } },
       { id: "W456", title: "Metadata only", authors: [], year: 2025, url: "https://openalex.org/W456", pdf_url: null },
+      { id: "W789", title: "Abstract only", authors: [], year: 2025, url: "https://openalex.org/W789", pdf_url: null,
+        abstract_preview: "The study uses class-balanced training." },
     ] } });
   });
   const literature = diagnosis.getByRole("region", { name: "公开论文检索" });
@@ -67,7 +82,14 @@ test("public traffic demo traces a regression and lets a reader review it again 
   expect(searchRequests).toEqual(["encrypted traffic classification"]);
   await expect(literature.getByRole("listitem").filter({ hasText: "Open full text" })
     .getByRole("button", { name: "添加公开 PDF 到项目" })).toBeVisible();
+  const withBrief = literature.getByRole("listitem").filter({ hasText: "Open full text" });
+  await expect(withBrief).toContainText("少数类重采样");
+  await expect(withBrief).toContainText("公开摘要未明确说明");
+  await withBrief.getByText("查看公开摘要依据").click();
+  await expect(withBrief.getByText(/We resample minority examples/)).toBeVisible();
   await expect(literature.getByRole("listitem").filter({ hasText: "Metadata only" })).toContainText("补充原文");
+  await expect(literature.getByRole("listitem").filter({ hasText: "Metadata only" })).toContainText("公开索引暂无摘要");
+  await expect(literature.getByRole("listitem").filter({ hasText: "Abstract only" })).toContainText("公开摘要节选");
   await literature.getByRole("button", { name: "搜索公开论文" }).click();
 
   await expect(planSection.getByLabel("Agent Goal 提示词")).toHaveCount(0);

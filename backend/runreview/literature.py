@@ -93,11 +93,32 @@ def _record(work: dict) -> dict | None:
             "authors": [name for name in authors if name], "url": url, "pdf_url": pdf}
 
 
+def _abstract(index: object) -> str:
+    if not isinstance(index, dict):
+        return ""
+    positions = {}
+    for word, offsets in index.items():
+        if not isinstance(word, str) or not isinstance(offsets, list):
+            continue
+        for position in offsets:
+            if type(position) is int and 0 <= position < 700:
+                if position in positions:
+                    return ""
+                positions[position] = word
+    words = []
+    for position in range(len(positions)):
+        if position not in positions:
+            break
+        words.append(positions[position])
+    return " ".join(" ".join(words).split())[:4600]
+
+
 def search_papers(query: str) -> list[dict]:
-    params = urlencode({"search": query, "per_page": 6, "select": FIELDS})
+    params = urlencode({"search": query, "per_page": 6, "select": FIELDS + ",abstract_inverted_index"})
     try:
         results = json.loads(_read(f"{OPENALEX}?{params}", 2 * 1024 * 1024))["results"]
-        return [paper for item in results[:6] if (paper := _record(item))]
+        return [paper | {"abstract": _abstract(item.get("abstract_inverted_index"))}
+                for item in results[:6] if (paper := _record(item))]
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as error:
         raise LiteratureError("公开论文索引返回了无法读取的结果") from error
 

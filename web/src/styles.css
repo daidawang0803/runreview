@@ -69,9 +69,24 @@ small { font-size: .8rem; color: var(--muted); }
 .literature-search { padding-block: 4px; }
 .literature-results { margin-top: 8px; }
 .literature-results li { overflow-wrap: anywhere; }
+.literature-results > li > .badge { justify-self: start; }
+.literature-brief { min-width: 0; display: grid; gap: 6px; padding-block: 5px; }
+.literature-brief dl { display: grid; gap: 4px; margin: 0; }
+.literature-brief dl > div { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 6px; }
+.literature-brief dt { font-weight: 620; }
+.literature-brief dd { margin: 0; }
+.literature-brief details { color: var(--muted); font-size: .88rem; }
+.literature-brief details ul { margin: 5px 0 0; padding-inline-start: 18px; }
+.literature-brief details li { display: list-item; padding: 0; border: 0; }
+.literature-brief details li + li { margin-top: 5px; }
+.literature-abstract { margin-block: 5px; }
 .literature-source { display: block; }
 .goal-handoff { display: grid; gap: 6px; margin: 8px 0; }
 .goal-handoff textarea { width: 100%; }
+.review-trace { scroll-margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
+.trace-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 620; }
+.trace-toggle span:last-child { color: var(--muted); font-weight: 500; }
+#review-trace-content > p { margin-top: 10px; }
 .trace-workbench { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); gap: 12px; margin-block: 10px; }
 .trace-stages { display: grid; align-content: start; gap: 5px; list-style: none; padding: 0; margin: 0; }
 .trace-stage { display: grid; width: 100%; min-height: 44px; gap: 2px; text-align: left; }

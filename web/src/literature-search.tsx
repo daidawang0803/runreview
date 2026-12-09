@@ -2,8 +2,34 @@ import { useRef, useState, type FormEvent } from "react";
 import { api, json, reviewHref } from "./api";
 import type { SourcePair } from "./validation-plans";
 
-type Candidate = { id: string; title: string; authors: string[]; year: number | null; url: string; pdf_url: string | null };
+type Note = { text: string; excerpt?: string; extractive?: boolean };
+const briefFields = [
+  ["problem", "研究问题"], ["method", "使用方法"], ["contribution", "主要贡献"],
+] as const;
+type Candidate = {
+  id: string; title: string; authors: string[]; year: number | null; url: string; pdf_url: string | null;
+  brief?: Partial<Record<typeof briefFields[number][0], Note>> | null; abstract_preview?: string;
+};
 type LiteratureResults = { items: Candidate[]; source: string };
+
+function AbstractBrief({ paper }: { paper: Candidate }) {
+  if (!paper.brief) return paper.abstract_preview ?
+    <p className="literature-abstract muted"><strong>公开摘要节选</strong> {paper.abstract_preview}</p> :
+    <p className="literature-abstract muted">公开索引暂无摘要，可打开论文来源页核对方法和贡献。</p>;
+  return <div className="literature-brief">
+    <dl>{briefFields.map(([key, label]) => {
+      const note = paper.brief?.[key];
+      return <div key={key}><dt>{label}</dt><dd>{note?.extractive && <small className="muted">原文节选 · </small>}
+        {note?.text || "公开摘要未明确说明"}</dd></div>;
+    })}</dl>
+    {Object.values(paper.brief).some(note => note.excerpt) && <details><summary>查看公开摘要依据</summary>
+      <ul>{briefFields.map(([key, label]) => {
+        const note = paper.brief?.[key];
+        return note?.excerpt && <li key={key}><strong>{label}</strong> {note.excerpt}</li>;
+      })}</ul>
+    </details>}
+  </div>;
+}
 
 export function LiteratureSearch({ base, pair, initialQuery }: { base: string; pair: SourcePair; initialQuery: string }) {
   const field = useRef<HTMLInputElement>(null);
@@ -57,9 +83,9 @@ export function LiteratureSearch({ base, pair, initialQuery }: { base: string; p
       <form className="research-editor" onSubmit={search}>
         <label>公开论文检索词<input ref={field} value={query} onChange={event => setQuery(event.target.value)}
           required minLength={3} maxLength={240} placeholder="例如 encrypted traffic classification class imbalance" /></label>
-        <small>查询时只发送上方检索词。选择添加公开 PDF 后，可以用这篇论文重新复盘。</small>
+        <small>检索词发送给 OpenAlex。启用模型分析时，速览根据公开摘要整理。</small>
         <div><button type="submit" disabled={!!busy || query.trim().length < 3}>
-          {busy === "search" ? "正在查询…" : "开始检索"}
+          {busy === "search" ? "正在检索和整理摘要…" : "开始检索"}
         </button></div>
       </form>
       {error && <p className="notice error" role="alert">{error}</p>}
@@ -69,6 +95,7 @@ export function LiteratureSearch({ base, pair, initialQuery }: { base: string; p
         <span className="badge">联网检索 · {results.source}</span>
         <div><a href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a></div>
         <small>{[paper.authors.join("、"), paper.year].filter(Boolean).join(" · ")}</small>
+        <AbstractBrief paper={paper} />
         <div className="inline">
           {imported[paper.id] ? <button type="button" disabled={!!busy} onClick={() => void reviewPaper(imported[paper.id])}>
             {busy === "review" ? "正在提交…" : "用这篇论文重新复盘"}

@@ -13,9 +13,11 @@ const statuses: Record<string, string> = {
 const pdf = (base: string, paper: { path: string; page: number; file_hash: string }) =>
   "/api/v1" + base + "/paper?path=" + encodeURIComponent(paper.path) + "&sha256=" + paper.file_hash + "#page=" + paper.page;
 
-export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSampleSummary, pair, checks, trainingPlanBlocked }: {
+export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSampleSummary, pair, checks, trainingPlanBlocked,
+  traceOpen, setTraceOpen }: {
   report: Diagnosis; base: string; reviewId: string; openEvidence: (id: string) => void; showSampleSummary: (label: number | null) => void;
   pair: SourcePair; checks: Check[]; trainingPlanBlocked?: boolean;
+  traceOpen: boolean; setTraceOpen: (open: boolean) => void;
 }) {
   const [target, setTarget] = useState<FeedbackTarget | null>(null);
   const feedbackPanel = useRef<HTMLDetailsElement>(null);
@@ -139,7 +141,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
       <p>{report.constraints.join(" · ")}</p>
       <p>{report.preferences.join(" · ")}</p>
     </details>}
-    <ReviewTrace key={`trace-${reviewId}`} report={report} evidence={id => evidence(id)} paper={id => {
+    <ReviewTrace key={`trace-${reviewId}`} report={report} open={traceOpen} setOpen={setTraceOpen} evidence={id => evidence(id)} paper={id => {
       const item = report.excerpts.find(excerpt => excerpt.id === id);
       return item && <a href={pdf(base, item)} target="_blank" rel="noreferrer">{item.title} · 第 {item.page} 页</a>;
     }} />

@@ -298,6 +298,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
   const [revision, setRevision] = useState(0);
   const [approving, setApproving] = useState(false);
   const [ruleVersion, setRuleVersion] = useState<Rules | null>(null);
+  const [traceOpen, setTraceOpen] = useState(false);
   const path = `${base}/reviews/${id}`;
 
   useEffect(() => {
@@ -386,6 +387,10 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
           {review.fallback_reason && <p className="warning">降级原因 · {review.fallback_reason}</p>}
         </div>
         <div className="result-actions">
+          {report?.research_diagnosis && <button type="button" onClick={() => {
+            setTraceOpen(true);
+            goToReportSection("review-trace");
+          }}>查看复盘轨迹</button>}
           <button onClick={() => showRules(review.rules_version)}>规则 {review.rules_version}</button>
           {report && <a className="button" href={"/api/v1" + path + "/markdown"} download>导出 Markdown</a>}
           {report && (review.approval_status === "approved" ? <Badge value="approved" /> :
@@ -399,7 +404,8 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
           </div>}
           {report?.research_diagnosis && <ResearchDiagnosis report={report.research_diagnosis} base={base} reviewId={review.review_id} openEvidence={openEvidence}
             pair={[{id: review.baseline_id, name: report.baseline_run}, {id: review.candidate_id, name: report.candidate_run}]} checks={report.checks}
-            showSampleSummary={showSampleSummary} trainingPlanBlocked={review.training_plan_blocked} />}
+            showSampleSummary={showSampleSummary} trainingPlanBlocked={review.training_plan_blocked}
+            traceOpen={traceOpen} setTraceOpen={setTraceOpen} />}
           {report && <details className="panel report-details listing">
             <summary>指标与证据</summary>
             {report.checks.length === 0 ? <p className="empty muted">请先核实测试范围，详情见「规则检查与调查记录」。</p> :

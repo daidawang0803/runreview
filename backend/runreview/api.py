@@ -15,6 +15,7 @@ from pydantic import Field, StringConstraints, ValidationError
 from .contracts import Contract, Digest, Key, MAX_MANIFEST_BYTES, MAX_PREDICTION_BYTES, RuleSet, canonical_json, digest, read_package
 from .evaluations import catalog, research_catalog
 from .literature import LiteratureError, fetch_paper, paper_source, search_papers, source_path
+from .literature_brief import abstract_excerpts, summarize_papers
 from .preferences import COOKIE, Preferences
 from .report_markdown import render_markdown
 from .repository import Problem, Repository
@@ -311,9 +312,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def public_literature_search(project_id: Key, body: LiteratureQuery):
         project_directory(project_id)
         try:
-            return {"items": search_papers(body.query), "source": "OpenAlex"}
+            papers = search_papers(body.query)
         except LiteratureError as error:
             raise Problem(502, "LITERATURE_SEARCH_UNAVAILABLE", str(error)) from None
+        profile = current_workspace_profile(project_id)
+        briefs = (summarize_papers(papers, settings) if profile.get("allow_external_model")
+                  and not profile.get("review_saved_outputs_only") else {})
+        for paper in papers:
+            abstract = paper.pop("abstract", "")
+            paper["brief"] = (abstract_excerpts(abstract) | briefs.get(paper["id"], {})) or None
+            paper["abstract_preview"] = abstract if len(abstract) <= 320 else abstract[:320].rsplit(" ", 1)[0] + "…"
+        return {"items": papers, "source": "OpenAlex"}
 
     @app.post(project + "/literature/import")
     def import_public_paper(project_id: Key, body: PublicPaperInput):
