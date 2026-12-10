@@ -19,7 +19,7 @@ docker compose up --build --wait --wait-timeout 120
 2. 选 `cnn-lstm-unweighted` 为「参照运行」，`cnn-lstm-balanced` 为「本次运行」。看到「可以比较」后点「生成实验复盘」。
 3. 点「查看 P2P 错分摘要」，看召回变化和新增错分去向。用「真实类别」切换其他类别，再到「下一步验证」看复跑计划。
 
-这组实验的 Macro-F1 从 35.80% 降至 34.19%，同时 MAIL 召回从 0/49 增至 15/49。可查看[历史真实模型调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
+公开实验的实测结果中，Macro-F1 从 35.80% 降至 34.19%，MAIL 召回从 0/49 增至 15/49。分子、分母和逐样本预测可从[示例报告](examples/public-traffic-class-weight/example-report.md)追溯。另有一次使用真实模型的[历史调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
 
 ## 本地启动
 
@@ -29,7 +29,7 @@ docker compose up --build --wait --wait-timeout 120
 docker compose up --build --wait --wait-timeout 120
 ```
 
-打开 [本地工作台](http://127.0.0.1:8787)。数据库使用 Compose 内部网络。默认模型是可复现的模拟提供方。可在 `.env` 设置 `RUNREVIEW_PORT`，示例配置见 `.env.example`。
+打开 [本地工作台](http://127.0.0.1:8787)。数据库使用 Compose 内部网络。默认模型是可复现的模拟提供方。可在 `.env` 设置 `RUNREVIEW_PORT`，参见[示例配置](.env.example)。
 
 ## 连接自己的科研项目
 
@@ -56,7 +56,7 @@ docker compose up --build --wait --wait-timeout 120
 
 如果要检验一条建议，点「创建验证计划」，保存假设、基线、唯一变量、固定条件、目标与守护指标。跑完下一轮后，在原报告的计划里「关联新实验」。RunReview 用原规则复核评估口径和配置差异，再把指标和证据报告挂回计划。选择「支持假设」「未支持假设」或「证据不足」，写下判读。已经在计划前导入的运行会标为回顾性结果。
 
-Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL 全文索引和 pgvector 共同检索。项目授权后才发送诊断片段到已配置的模型服务。论文线索通过引用定位和第二次内容核验后才出现在建议里，证据不足则显示带指标出处的待验证问题。按「个人偏好」确认保存的文字由 Mem0 OSS 按当前浏览器档案隔离，并可跨当前浏览器连接的项目复用。
+Worker 将复盘状态写入 PostgreSQL。PyMuPDF 保留 PDF 页码，PostgreSQL 全文索引和 pgvector 共同检索。项目授权后才发送诊断片段到已配置的模型服务。论文建议要核对引文位置和内容支持。证据不足时，报告会保留出处明确的待验证草案或已有实验线索。按「个人偏好」确认保存的文字由 Mem0 OSS 按当前浏览器档案隔离，并可跨当前浏览器连接的项目复用。
 
 论文报告值优先展示原值。有已核实的同数据集和同指标定义时，工作台可给参考差值，并保留论文协议。只有同划分、同评估口径的本地运行可生成正式差值。分类指标可逐样本复算，问答任务按已判读的陈述分别计算上下文忠实度与无依据断言率。
 
@@ -88,9 +88,9 @@ docker compose cp api:/tmp/digits ./artifacts/digits
 ```
 
 1. 在 **Digits 分类复盘** 项目导入 `forest-leaf5` 和 `forest-full`。每次选择该目录下的 `run.json` 和 `predictions.jsonl`。
-2. 以 `forest-leaf5` 为基线，`forest-full` 为候选，选择「按需调查」并生成复盘。准确率上升，类别 1 和 5 的召回触发提醒。
+2. 以 `forest-leaf5` 为基线，`forest-full` 为候选，选择「按需调查」并生成复盘。[已验收的样例](docs/PROGRESS.md)中准确率上升，类别 1 和 5 的召回触发提醒。
 3. 点击指标查看分子、分母、来源字段和预测文件哈希。在执行时间线查看工具调用，最后标记已审核。
-4. 用相同实验对选择「仅规则」可生成另一份报告。用 `forest-other-split` 作为候选可看到划分不匹配报告，模型调用为零。
+4. 用相同实验对选择「仅规则」可生成另一份报告。用 `forest-other-split` 作为候选可看到划分不匹配报告。不同划分下零模型调用是[评测门禁](docs/EVALUATION.md)的一部分。
 
 导入其他项目时，清单的 `project_id` 应与项目选择一致。只导入聚合值也可以生成报告，证据会显示数值来自运行清单。
 
@@ -121,20 +121,24 @@ npm run test:e2e
 
 ## Agent 评测
 
-默认打开科研诊断评测。该页从 `artifacts/research-eval-*.json` 加载固定开发集和保留集的实测、逐条判读和版本。命令及每个分母见[科研工作台演示](docs/RESEARCH.md)。原来的 24 条模拟复盘场景仍可从同页的「原版复盘评测」打开。
+默认打开科研诊断评测。该页读取本地 `artifacts/research-eval-*.json` 和仓库里的公开快照，展示数据集、Prompt 版本与评测结果。[评测记录](docs/EVALUATION.md)标明每组数据的分母、产物和适用版本。[原版 24 个合成场景](evals/cases-v1.json)在同页的「原版复盘评测」里，包含开发集与保留集。
 
 ```text
 python evals/run.py --provider fake --output artifacts/eval-fake.json
 python evals/run.py --provider fake --split holdout --output artifacts/eval-holdout-fake.json
 ```
 
-评测复用同一组实验、规则和工具，比较纯规则、固定清单和按需 Agent。模拟评测的测试范围和结果见[评测记录](docs/EVALUATION.md)。
+评测复用同一组实验、规则和工具，比较纯规则、固定清单和按需 Agent。上面的命令将结果写入工作台读取的文件。要保留本机已有结果，可用[评测记录](docs/EVALUATION.md)里的另存命令。
 工作台的「Agent 评测」列出每个合成场景、预期发现和输出约束。Compose 从 `artifacts` 读取已生成的对照结果，打开网页本身不会触发评测调用。
 
-真实模型使用 OpenAI 兼容的 Chat Completions 接口。获得授权后，通过本地环境配置 `RUNREVIEW_MODEL_PROVIDER=openai`、`RUNREVIEW_MODEL`、`RUNREVIEW_MODEL_API_KEY` 以及供应商要求的 `RUNREVIEW_MODEL_BASE_URL`。运行 `python evals/run.py --provider openai --split holdout --output artifacts/eval-real.json` 会发起真实模型调用。服务端持久化每次复盘的请求次数，单次复盘最多 4 次模型请求和 4 次工具调用。
+真实模型使用 OpenAI 兼容的 Chat Completions 接口。获得授权后，通过本地环境配置 `RUNREVIEW_MODEL_PROVIDER=openai`、`RUNREVIEW_MODEL`、`RUNREVIEW_MODEL_API_KEY` 以及供应商要求的 `RUNREVIEW_MODEL_BASE_URL`。运行 `python evals/run.py --provider openai --split holdout --output artifacts/eval-real.json` 会发起真实模型调用，并写入原版评测页读取的文件。留存本机历史结果时可指定新的输出文件名。服务端持久化复盘调查预算，单次最多 4 次生成请求和 4 次调查工具调用。向量检索的请求与 Token 另行记录。[预算实现](backend/runreview/worker.py)
+
+## 开发记录
+
+这是个人项目，采用与编码 Agent 结对、按里程碑提交的方式开发。我负责定义科研工作流、审查交互和验收结果，编码 Agent 协助实现与回归验证。[实施进度](docs/PROGRESS.md)按里程碑列出实际交付和验收证据。
 
 ## 恢复演示和实现边界
 
-[演示说明](docs/DEMO.md)包含恢复命令、定时演示和规则版本对照。[实施进度](docs/PROGRESS.md)记录每个里程碑的验收结果。
+[演示说明](docs/DEMO.md)包含恢复命令、定时演示和规则版本对照。
 
 浏览器关闭后，后台服务在线时照常工作。主机停机期间调度暂停，服务启动后从 PostgreSQL 里的检查点恢复。复盘的最终报告只有一份，崩溃时尚未提交的模型响应可能触发再次请求。低样本和阈值是提示，稳定性仍需复核。
