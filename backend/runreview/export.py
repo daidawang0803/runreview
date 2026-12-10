@@ -24,6 +24,7 @@ def write_classification_run(
     train_seed: int,
     params: dict | None = None,
     label_names: Mapping[int, str] | None = None,
+    checkpoint_ref: str | None = None,
 ) -> Path:
     """Write one immutable run. Reuse the same sample IDs for the same evaluation split."""
     if not dataset_snapshot_id or not eval_protocol_version or not code_version:
@@ -42,6 +43,7 @@ def write_classification_run(
     run = Run.model_validate({
         "schema_version": 1, "project_id": profile.get("project_id") or "workspace", "run_id": run_id,
         "task": "classification", "model": model, "code_version": code_version,
+        "checkpoint_ref": checkpoint_ref,
         "dataset_snapshot_id": dataset_snapshot_id, "eval_protocol_version": eval_protocol_version,
         "metric_registry_version": "metrics-v1", "train_seed": train_seed, "params": params or {},
         "test_n": len(rows), "split_fingerprint": split_fingerprint(row.sample_id for row in rows),

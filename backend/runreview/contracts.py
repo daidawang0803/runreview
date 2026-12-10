@@ -104,6 +104,7 @@ class Run(Contract):
     run_id: Key
     model: Key
     code_version: Key
+    checkpoint_ref: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)] | None = None
     dataset_snapshot_id: Key | None = None
     split_fingerprint: SplitFingerprint | None = None
     eval_protocol_version: Key | None = None

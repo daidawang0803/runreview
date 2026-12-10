@@ -84,6 +84,7 @@ test("connected folder previews the selected pair before review and can save a d
     .toHaveCount(1, {timeout: 15_000});
   await page.getByLabel("本次运行").selectOption({label: "metrics-only"});
   await expect(page.getByText("可以比较汇总指标", {exact: true})).toBeVisible();
+  await expect(page.getByRole("region", { name: "已有运行" })).toContainText("forest-full");
   await expect(page.getByText(/本次运行「metrics-only」缺少逐样本预测/)).toBeVisible();
   await start.click();
   await expect(page.getByRole("region", {name: "复盘摘要"})).toContainText("metrics-only");

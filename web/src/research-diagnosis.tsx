@@ -26,6 +26,7 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
   const config = report.facts.find(item => item.id === "local-config")?.data;
   const changedKeys = config && typeof config === "object" ? Object.keys(config) : [];
   const parameter = changedKeys.length === 1 ? changedKeys[0] : undefined;
+  const knownConfig = config as Record<string, { candidate?: unknown }> | undefined;
   const reviewPath = base + "/reviews/" + reviewId;
   const suggestion = report.suggestions[0] ?? report.method_trial;
   const isMethodTrial = suggestion === report.method_trial && !!suggestion;
@@ -37,12 +38,15 @@ export function ResearchDiagnosis({ report, base, reviewId, openEvidence, showSa
     kind: isMethodTrial ? "method_trial" : "suggestion", index: 0, evidence: suggestion.evidence_ids, controls: suggestion.control,
     hypothesis: suggestion.hypothesis, procedure: suggestion.procedure, targetMetric: suggestion.target_metric,
     targetSlice: suggestion.target_slice_key, guardMetric: suggestion.guard_metric, parameter: suggestion.parameter || parameter,
+    candidateChanges: suggestion.candidate_changes || undefined,
     direction: "improve", referenceNeedsRun: suggestion.reference_needs_run,
     reference: `${suggestion.citation.title} · PDF 第 ${suggestion.citation.page} 页`, applicability: suggestion.transferable_if,
   } : report.status !== "local_review" && issue && (issue.repeat_parameter || parameter) ? {
     kind: "question", index: 0, evidence: issue.evidence_ids, controls: issue.controls || "",
     hypothesis: "在相同条件下复跑，这次观察到的指标变化仍会出现。",
     procedure: issue.variable || "", parameter: issue.repeat_parameter || parameter,
+    candidateChanges: parameter && knownConfig?.[parameter] && "candidate" in knownConfig[parameter] ?
+      { [parameter]: knownConfig[parameter].candidate } : undefined,
     direction: issue.direction || (Number(issueCheck?.improvement) < 0 ? "decline" : "different"),
   } : null;
   function selectTarget(next: FeedbackTarget) {

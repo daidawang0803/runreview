@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, exampleReportHref, json, reviewHref, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
+import { api, exampleReportHref, json, reviewHref, runHref, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
 import { EvaluationPage } from "./evaluation-page";
 import { ArchitectureSection, MetricSummary } from "./report-sections";
 import { SampleReviewSection } from "./sample-review";
@@ -8,6 +8,7 @@ import { ResearchWorkspace } from "./research-workspace";
 import { RunComparison } from "./run-comparison";
 import { MetricDefinitions, PaperComparisons } from "./research-metrics";
 import { ResearchDiagnosis } from "./research-diagnosis";
+import { RunHistoryPage } from "./run-history";
 import "./styles.css";
 
 const states: Record<string, string> = {
@@ -32,13 +33,20 @@ const metricTitle = (value: string) => ({ accuracy: "准确率", macro_f1: "Macr
   recall: "召回率", precision: "宏平均精确率", rmse: "RMSE", faithfulness: "忠实度",
   hallucination_rate: "无依据断言率" })[value] || value;
 const pct = (value: string) => `${(Number(value) * 100).toFixed(2)}%`;
-type Page = "workspace" | "connect" | "runs" | "history" | "settings" | "review" | "evaluations";
-type Route = { page: Exclude<Page, "review"> } | { page: "review"; projectId?: string; reviewId: string };
+type Page = "workspace" | "connect" | "runs" | "run" | "history" | "settings" | "review" | "evaluations";
+type Route =
+  { page: Exclude<Page, "review" | "run">; projectId?: string } |
+  { page: "run"; projectId: string; runId: string } |
+  { page: "review"; projectId?: string; reviewId: string };
 
 function readRoute(): Route {
   const hash = window.location.hash.slice(1);
   const scoped = /^\/projects\/([\w.-]+)\/reviews\/([\w-]+)$/.exec(hash);
   if (scoped) return { page: "review", projectId: scoped[1], reviewId: scoped[2] };
+  const run = /^\/projects\/([\w.-]+)\/runs\/([\w-]+)$/.exec(hash);
+  if (run) return { page: "run", projectId: run[1], runId: run[2] };
+  const workspace = /^\/projects\/([\w.-]+)\/workspace$/.exec(hash);
+  if (workspace) return { page: "workspace", projectId: workspace[1] };
   const legacy = /^review\/([\w-]+)$/.exec(hash);
   if (legacy) return { page: "review", reviewId: legacy[1] };
   return { page: hash === "history" || hash === "settings" || hash === "evaluations" || hash === "runs" || hash === "connect" ? hash : "workspace" };
@@ -59,7 +67,7 @@ function App() {
   const [refresh, setRefresh] = useState(0);
   const [newProject, setNewProject] = useState(false);
   const [linkError, setLinkError] = useState("");
-  const linkedProject = route.page === "review" ? route.projectId : undefined;
+  const linkedProject = route.projectId;
   const legacyReview = route.page === "review" && !route.projectId ? route.reviewId : undefined;
   const workspacePage = route.page === "workspace" || route.page === "connect";
   const current = linkedProject ?? (selectedProject || (workspacePage ? "" : "digits"));
@@ -178,6 +186,7 @@ function App() {
       {workspacePage &&
         <ResearchWorkspace key={`${route.page}/${refresh}`} current={current} onConnect={chooseProject} openPicker={route.page === "connect"} />}
       {route.page === "runs" && <ExperimentPage key={current} base={base} runs={runs} onImported={refreshData} />}
+      {route.page === "run" && <RunHistoryPage key={current + "/" + route.runId} base={base} id={route.runId} />}
       {route.page === "history" && <History base={base} rows={history} runs={runs} loading={busy} />}
       {route.page === "review" && (route.projectId
         ? <ReviewPage key={`${current}/${route.reviewId}`} base={base} id={route.reviewId} />
@@ -381,7 +390,9 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
             {report?.research_diagnosis && <button onClick={() => goToReportSection("next-verification")}>查看下一步验证</button>}
             {primary && !sampleCheck && <button onClick={() => openEvidence(primary.evidence_id)}>查看主指标证据</button>}
           </div>}
-          {report && <p><code>{report.baseline_run}</code> → <code>{report.candidate_run}</code></p>}
+          {report && <p><a href={runHref(base, review.baseline_id)}><code>{report.baseline_run}</code></a> → {
+            <a href={runHref(base, review.candidate_id)}><code>{report.candidate_run}</code></a>
+          }</p>}
           <p className="muted">模型调用 <strong>{review.model_calls}</strong>{report && !review.model_calls ? " · 本地复核" : ""}</p>
           {report?.reproduced_method && <p className="muted">基线是按本项目协议记录的论文复现 · {report.reproduced_method}</p>}
           {review.fallback_reason && <p className="warning">降级原因 · {review.fallback_reason}</p>}

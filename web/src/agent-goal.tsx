@@ -1,22 +1,56 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { CandidateChanges, ExperimentHistory } from "./api";
+import { checkHistory, HistoryNotice, readCandidateValue } from "./run-history";
 
 type GoalDetails = {
   baseline: string; hypothesis: string; parameter?: string; procedure?: string; controls: string;
   target: string; guards: string[]; criterion: string; reference?: string; applicability?: string; referenceNeedsRun?: boolean;
+  candidateChanges?: CandidateChanges;
+  repeatReason?: string;
 };
 
-export function AgentGoal({ details }: { details: GoalDetails }) {
+export function AgentGoal({ base, baselineId, details }: { base: string; baselineId: string; details: GoalDetails }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [repeatReason, setRepeatReason] = useState(details.repeatReason || "");
+  const [history, setHistory] = useState<ExperimentHistory | null>(null);
+  const parameter = details.parameter;
+  const knownValue = parameter ? JSON.stringify(details.candidateChanges?.[parameter]) : undefined;
+  const [rawValue, setRawValue] = useState("");
 
-  function generate() {
-    setStatus("");
+  useEffect(() => {
+    if (knownValue === undefined) return;
+    const controller = new AbortController();
+    checkHistory(base, baselineId, readCandidateValue(parameter, knownValue), controller.signal)
+      .then(result => { if (!controller.signal.aborted) setHistory(result); })
+      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [base, baselineId, parameter, knownValue]);
+
+  async function generate() {
+    setStatus(""); setError(""); setBusy(true);
+    try {
+      const changes = readCandidateValue(parameter, knownValue ?? rawValue);
+      const result = await checkHistory(base, baselineId, changes);
+      setHistory(result);
+      if (result.matches.length && repeatReason.trim().length < 3) return;
+      renderGoal(changes, result);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "历史核对失败"); }
+    finally { setBusy(false); }
+  }
+
+  function renderGoal(changes: CandidateChanges, result: ExperimentHistory) {
     setText([
       `在当前科研代码仓库完成一次可复现的实验对照。研究假设：${details.hypothesis}`,
       `验证基线：${details.baseline}。${details.referenceNeedsRun ? "用原基线配置补跑记录了唯一变量的对照组。" : "核对并保留基线的实际配置。"}`,
       details.reference ? `参考论文：${details.reference}。` : "",
       `先核对训练入口、所需数据、评估划分和方法适用性。${details.applicability || ""}如果缺少必要条件，列明具体阻塞和复现所需内容。`,
       details.parameter ? `只改一个因素：${details.parameter}。两组都记录这个配置项。` : "先从原实验配置确定唯一改动，两组都记录这个配置项。",
+      `候选实际取值以此记录为准：${JSON.stringify(changes)}。`,
+      result.matches.length ? `这是有意复跑。已有运行：${result.matches.map(run => run.run_id).join("、")}。本次目的：${repeatReason.trim()}。先核对这些运行的证据，再按本次目的选择验证条件并记录区别。` : "",
+      result.status === "unverified" ? "生成本 Goal 时历史条件待核实。训练前先检查已记录的配置、评估口径和运行结果。" : "",
       details.procedure ? `实验步骤：${details.procedure}` : "按照项目训练入口执行基线与候选，对照其他配置是否一致。",
       `固定条件：${details.controls}`,
       `目标指标：${details.target}。守护指标：${details.guards.join("、")}。判读条件：${details.criterion}`,
@@ -36,8 +70,20 @@ export function AgentGoal({ details }: { details: GoalDetails }) {
     }
   }
 
+  if (!parameter) return <p className="muted">在验证草案中填写配置项和候选值后，即可生成提示词。</p>;
   return <div className="goal-handoff">
-    {!text ? <button type="button" className="quiet" onClick={generate}>生成 Agent 提示词</button> : <>
+    {!text ? <>
+      {knownValue === undefined && <label>候选参数值（JSON）<input value={rawValue} placeholder={'例如 "balanced" 或 0.2'}
+        onChange={event => { setRawValue(event.target.value); setHistory(null); setRepeatReason(""); }} /></label>}
+      <HistoryNotice base={base} result={history} />
+      {history?.matches.length ? <label>这次为什么要复跑<textarea rows={2} maxLength={800} value={repeatReason}
+        onChange={event => setRepeatReason(event.target.value)} placeholder="例如换一组预定种子，检查结果是否稳定" /></label> : null}
+      {error && <p className="notice error" role="alert">{error}</p>}
+      <button type="button" className="quiet" onClick={() => void generate()} disabled={busy ||
+        (knownValue === undefined && !rawValue.trim()) || (!!history?.matches.length && repeatReason.trim().length < 3)}>
+        {busy ? "正在核对实验历史…" : history?.matches.length ? "生成复跑提示词" : "生成 Agent 提示词"}
+      </button>
+    </> : <>
       <label>Agent Goal 提示词<textarea readOnly rows={9} value={text} onFocus={event => event.currentTarget.select()} /></label>
       <div className="inline">
         <button type="button" onClick={() => void copy()}>复制提示词</button>

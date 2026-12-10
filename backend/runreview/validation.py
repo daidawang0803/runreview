@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from .contracts import Contract, Key, digest
 from .repository import Problem, Repository
+from .run_history import CandidateChanges, candidate_history, matching_runs
 from .schema import reports, reviews, runs, validation_attempts as attempts, validation_plans as plans
 
 Description = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=800)]
@@ -35,11 +36,15 @@ class PlanInput(Contract):
     criterion: Description
     target: MetricRef
     guards: Annotated[list[MetricRef], Field(min_length=1, max_length=2)]
+    candidate_changes: CandidateChanges | None = None
+    repeat_reason: Description | None = None
 
     @model_validator(mode="after")
     def distinct_metrics(self):
         if len({self.target.key, *(item.key for item in self.guards)}) != 1 + len(self.guards):
             raise ValueError("目标指标和守护指标必须不同。")
+        if self.candidate_changes is not None and self.candidate_changes.keys() != {self.parameter}:
+            raise ValueError("候选配置须与验证计划的唯一变量一致。")
         return self
 
 
@@ -76,6 +81,7 @@ def metric_checks(spec: dict, report: dict) -> list[dict]:
 def ready_for_verdict(spec: dict, report: dict, changes: dict) -> bool:
     return (report["comparison_status"] == "comparable"
             and changes.get("reference_preserves_evaluation", True)
+            and changes.get("matches_planned_value", True)
             and changes["parameter_changed"] and len(changes["parameters"]) == 1 and not changes["fixed_fields_changed"]
             and all(item["check"] is not None and item["check"]["delta_display"] is not None
                     for item in metric_checks(spec, report)))
@@ -105,11 +111,21 @@ class ValidationPlans:
             if body.source_index >= len(entries):
                 raise Problem(422, "PLAN_SOURCE_MISSING", "来源建议已不可用。")
             item = entries[body.source_index]
+            candidate_changes = body.candidate_changes
+            suggested = item.get("candidate_changes")
+            if candidate_changes is None and baseline_id == source["baseline_id"] and suggested and suggested.keys() == {body.parameter}:
+                candidate_changes = suggested
+            if candidate_changes:
+                history = candidate_history(conn, project_id, baseline_id, candidate_changes)
+                if history["matches"] and not body.repeat_reason:
+                    raise Problem(409, "EXPERIMENT_REPEAT_REASON_REQUIRED", "已有相同配置的运行。请先查看已有结果，或填写复跑目的。")
             excluded = {"baseline_id", "procedure"} if body.procedure is None else {"baseline_id"}
-            spec = body.model_dump(mode="json", exclude=excluded) | {
+            spec = body.model_dump(mode="json", exclude=excluded, exclude_none=True) | {
                 "source_text": item.get("question") or item["variable"],
                 "source_evidence": item["evidence_ids"],
             }
+            if candidate_changes:
+                spec["candidate_changes"] = candidate_changes
             if any(item["check"] is None or item["check"]["delta_display"] is None for item in metric_checks(spec, report)):
                 raise Problem(422, "PLAN_METRIC_UNAVAILABLE", "请选用原报告中具有可核对差值的指标。")
             key = digest([source_id, baseline_id, spec])
@@ -178,6 +194,13 @@ class ValidationPlans:
             candidate = inputs[candidate_id]
             reference, original = inputs[baseline_id], inputs[source["baseline_id"]]
             changes = tracked_changes(reference.manifest, candidate.manifest, plan["spec"]["parameter"])
+            planned = plan["spec"].get("candidate_changes")
+            if planned:
+                actual = candidate.manifest["params"]
+                changes["matches_planned_value"] = all(key in actual and digest(actual[key]) == digest(value)
+                                                       for key, value in planned.items())
+            history = matching_runs(conn, project_id, candidate._mapping, candidate.manifest["params"], exclude_id=candidate_id)
+            changes["previous_runs"] = [{"id": match["id"], "run_id": match["run_id"]} for match in history["matches"]]
             if reference.id != original.id:
                 changes["reference_preserves_evaluation"] = all(
                     reference.manifest.get(key) == original.manifest.get(key)

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import { api, json, reviewHref, type Run } from "./api";
+import { api, json, reviewHref, type ExperimentHistory, type Run } from "./api";
+import { HistoryNotice } from "./run-history";
 
 type RunChoice = Pick<Run, "id" | "run_id">;
 type Side = "baseline" | "candidate";
@@ -11,6 +12,7 @@ type Readiness = {
   primary_metric: string;
   primary_check: { reason: string | null; missing_sides: Side[] } | null;
   sample_diff: { baseline_only: number; candidate_only: number; baseline_examples: string[]; candidate_examples: string[] } | null;
+  candidate_history?: ExperimentHistory;
 };
 type ProjectOptions = {
   pinned: RunChoice | null;
@@ -134,6 +136,8 @@ export function RunComparison({ base, runs, loading = false, project, loadMore, 
             "导入两次实验后即可比较。"}
         </p>}
     </div>
+    {current?.data?.candidate_history?.status === "already_run" &&
+      <HistoryNotice base={base} result={current.data.candidate_history} comparison />}
     {error && <p className="notice error" role="alert">{error}</p>}
     {!project && <label>调查方式<select value={mode} onChange={event => setMode(event.target.value === "rules" ? "rules" : "default")}>
       <option value="default">按需调查</option><option value="rules">仅规则</option>

@@ -151,6 +151,20 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
         trial_plan = next(item for item in client.get(endpoint).json() if item["id"] == from_trial.json()["plan_id"])
         assert trial_plan["spec"]["source_text"] == trial["variable"]
 
+        baseline_record = client.get(f"{url}/runs/{base_id}").json()
+        assert baseline_record["default_run"] == "cnn-lstm-unweighted"
+        assert baseline_record["reviews"][0]["id"] == source_id
+        stored_candidate = client.get(f"{url}/runs/{current_id}").json()
+        duplicate_plan = plan | {"baseline_id": base_id, "candidate_changes": {
+            "class_weight": stored_candidate["params"]["class_weight"],
+        }}
+        rejected = client.post(endpoint, json=duplicate_plan)
+        assert rejected.status_code == 409 and rejected.json()["code"] == "EXPERIMENT_REPEAT_REASON_REQUIRED", rejected.text
+        repeat = client.post(endpoint, json=duplicate_plan | {"repeat_reason": "换一组配对种子检查稳定性。"})
+        assert repeat.is_success, repeat.text
+        repeat_plan = next(item for item in client.get(endpoint).json() if item["id"] == repeat.json()["plan_id"])
+        assert repeat_plan["spec"]["repeat_reason"] == "换一组配对种子检查稳定性。"
+
         version = client.get(url + "/context/profile").json()["version"]
         policy = client.put(url + "/research-profile", json={"expected": version, "question": "复查已有流量预测",
             "primary_metric": "macro_f1", "allow_external_model": True, "review_saved_outputs_only": True})
@@ -173,6 +187,34 @@ def test_validation_links_new_run_and_freezes_rule_scope(application, tmp_path):
         assert "local-errors" in steps[2]["evidence_ids"]
         assert steps[3]["status"] == "skipped" and not steps[3]["paper_ids"]
         assert all(step["duration_ms"] >= 0 and not step["model_calls"] for step in steps)
+
+
+def test_run_history_detects_full_configuration_cycles_across_run_ids(application):
+    repo, project_id = application
+    base = f"/api/v1/projects/{project_id}"
+    old = make_run("original", project_id=project_id, params={"class_weight": "none", "dropout": 0.1},
+                   checkpoint_ref="checkpoints/original.pt")
+    original_id, _ = repo.store_run(project_id, old, None)
+    intermediate_id, _ = repo.store_run(project_id, old.model_copy(update={
+        "run_id": "intermediate", "params": {"class_weight": "balanced", "dropout": 0.3},
+    }), None)
+    later_id, _ = repo.store_run(project_id, old.model_copy(update={"run_id": "back-to-original", "train_seed": 17}), None)
+    repo.store_run(project_id, old.model_copy(update={"run_id": "different-scope", "dataset_snapshot_id": "new-data"}), None)
+    with TestClient(create_app(repo.settings)) as client:
+        path = base + "/experiment-history/check"
+        changes = {"baseline_id": intermediate_id, "candidate_changes": old.params}
+        both = client.post(path, json=changes)
+        assert both.is_success, both.text
+        matches = both.json()["matches"]
+        assert both.json()["status"] == "already_run"
+        assert [(item["id"], item["same_seed"]) for item in matches] == [(later_id, False), (original_id, True)]
+        assert client.post(path, json=changes | {"candidate_changes": {"class_weight": "none"}}).json()["status"] == "clear"
+        readiness = base + "/comparison-readiness"
+        result = client.get(readiness, params={"baseline_id": intermediate_id, "candidate_id": later_id}).json()
+        assert [row["id"] for row in result["candidate_history"]["matches"]] == [original_id]
+        result = client.get(readiness, params={"baseline_id": intermediate_id, "candidate_id": original_id}).json()
+        assert result["candidate_history"]["matches"] == []
+        assert client.get(base + f"/runs/{original_id}").json()["checkpoint_ref"] == "checkpoints/original.pt"
 
 
 def test_public_literature_is_imported_explicitly_and_review_can_focus_on_it(application, tmp_path, monkeypatch):

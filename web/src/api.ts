@@ -4,6 +4,11 @@ export type Run = {
   dataset_snapshot_id: string | null; split_fingerprint: { digest: string } | null;
   metrics: Record<string, string>;
 };
+export type CandidateChanges = Record<string, unknown>;
+export type ExperimentHistory = {
+  status: "clear" | "already_run" | "unverified";
+  matches: { id: string; run_id: string; created_at: string; train_seed: number; same_seed: boolean; metrics: Run["metrics"] }[];
+};
 export type Row = {
   id: string; baseline_id: string; candidate_id: string; status: string;
   rule_version: number; created_at: string;
@@ -37,6 +42,7 @@ export type TraceStep = {
 type ResearchSuggestion = { evidence_ids: string[]; quote: string; observation: string; transferable_if: string;
   hypothesis: string; variable: string; control: string; procedure: string; target_metric: string; guard_metric: string;
   paper_method?: string; parameter?: string; target_slice_key?: string | null; reference_needs_run?: boolean;
+  candidate_changes?: CandidateChanges | null;
   citation: PaperCitation; paper_support_checked?: boolean };
 export type Diagnosis = {
   status: string; reason: string; trace: string[]; model: string | null; prompt_version: string;
@@ -114,5 +120,7 @@ export const json = (method: string, body: unknown): RequestInit => ({
 
 export const reviewHref = (projectBase: string, reviewId: string) =>
   `#${projectBase}/reviews/${encodeURIComponent(reviewId)}`;
+export const runHref = (projectBase: string, runId: string) =>
+  `#${projectBase}/runs/${encodeURIComponent(runId)}`;
 
 export const exampleReportHref = "https://github.com/daidawang0803/runreview/blob/main/examples/public-traffic-class-weight/example-report.md";

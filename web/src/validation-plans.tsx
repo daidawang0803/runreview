@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, json, reviewHref, type Check, type Run } from "./api";
+import { api, json, reviewHref, runHref, type CandidateChanges, type Check, type ExperimentHistory, type Run } from "./api";
 import { AgentGoal } from "./agent-goal";
+import { checkHistory, HistoryNotice, readCandidateValue } from "./run-history";
 
 export type PlanOrigin = {
   kind: "suggestion" | "question" | "method_trial"; index: number; hypothesis: string; controls: string; procedure: string;
@@ -8,6 +9,7 @@ export type PlanOrigin = {
   direction: "improve" | "decline" | "different";
   referenceNeedsRun?: boolean;
   reference?: string; applicability?: string;
+  candidateChanges?: CandidateChanges;
 };
 type MetricRef = { metric: string; slice_key: string | null };
 type Attempt = {
@@ -16,11 +18,11 @@ type Attempt = {
   verdict: string | null; notes: string | null;
   changes: { parameter_changed: boolean; parameters: { key: string; before: unknown; after: unknown;
     before_present: boolean; after_present: boolean }[]; fixed_fields_changed: string[]; imported_after_plan: boolean;
-    reference_preserves_evaluation?: boolean };
+    reference_preserves_evaluation?: boolean; matches_planned_value?: boolean; previous_runs?: { id: string; run_id: string }[] };
 };
 type Plan = { id: string; baseline_id: string; baseline_run: string; spec: { source_text: string; hypothesis: string; parameter: string;
   source_kind?: PlanOrigin["kind"]; source_index?: number; controls: string; procedure?: string; criterion: string;
-  target: MetricRef; guards: MetricRef[] }; attempts: Attempt[] };
+  target: MetricRef; guards: MetricRef[]; candidate_changes?: CandidateChanges; repeat_reason?: string }; attempts: Attempt[] };
 export type SourcePair = { id: string; name: string }[];
 const message = (error: unknown) => error instanceof Error ? error.message : "操作未完成，请重试。";
 const metricKey = (row: MetricRef) => row.metric + (row.slice_key ? ":" + row.slice_key : "");
@@ -99,7 +101,7 @@ export function ValidationPlans({ path, base, pair, checks, draft, allowTraining
     <h3>{draftVisible ? "验证草案" : "已保存的验证计划"}</h3>
     {error && <p className="notice error" role="alert">{error}</p>}
     {notice && <p className="muted" role="status">{notice}</p>}
-    {draftVisible && editing && <PlanEditor {...{path, pair, options}} origin={draft} runs={runs} busyLoading={busy}
+    {draftVisible && editing && <PlanEditor {...{path, base, pair, options}} origin={draft} runs={runs} busyLoading={busy}
       loadRuns={() => loadRuns(runs.length > 0)} more={more}
       done={() => { setPlans(null); setEditing(false); setNotice("已保存验证计划。实验跑完后可在这里关联结果。"); update(); }}
       cancel={() => setEditing(false)} />}
@@ -113,7 +115,7 @@ export function ValidationPlans({ path, base, pair, checks, draft, allowTraining
         <div><dt>怎么判读</dt><dd>{judgeDraft(draft, defaults.target, defaults.guard)}</dd></div>
       </dl>
       <button type="button" className="primary" onClick={() => setEditing(true)}>查看并保存草案</button>
-      <AgentGoal details={{...draft, baseline: pair[0].name, target: metricName(defaults.target),
+      <AgentGoal base={base} baselineId={pair[0].id} details={{...draft, baseline: pair[0].name, target: metricName(defaults.target),
         guards: [metricName(defaults.guard)], criterion: judgeDraft(draft, defaults.target, defaults.guard)}} />
     </article>}
     {plans?.map(plan => <article className="validation-card" key={plan.id}>
@@ -122,12 +124,18 @@ export function ValidationPlans({ path, base, pair, checks, draft, allowTraining
         <div><dt>来源</dt><dd>{plan.spec.source_text}</dd></div>
         <div><dt>验证基线</dt><dd><code>{plan.baseline_run}</code></dd></div>
         <div><dt>唯一变量</dt><dd><code>{plan.spec.parameter}</code></dd></div>
+        {plan.spec.candidate_changes && <div><dt>候选取值</dt><dd><code>{JSON.stringify(plan.spec.candidate_changes[plan.spec.parameter])}</code></dd></div>}
+        {plan.spec.repeat_reason && <div><dt>复跑目的</dt><dd>{plan.spec.repeat_reason}</dd></div>}
         {plan.spec.procedure && <div><dt>怎么跑</dt><dd>{plan.spec.procedure}</dd></div>}
         <div><dt>目标与守护</dt><dd>{label(plan.spec.target)} · 同时检查 {plan.spec.guards.map(label).join("、")}</dd></div>
         <div><dt>固定条件</dt><dd>{plan.spec.controls}</dd></div>
         <div><dt>判读条件</dt><dd>{plan.spec.criterion}</dd></div>
       </dl>
-      {allowTraining && <AgentGoal details={{...plan.spec, baseline: plan.baseline_run, target: label(plan.spec.target), guards: plan.spec.guards.map(label),
+      {allowTraining && <AgentGoal base={base} baselineId={plan.baseline_id} details={{...plan.spec,
+        baseline: plan.baseline_run, target: label(plan.spec.target), guards: plan.spec.guards.map(label),
+        candidateChanges: plan.spec.candidate_changes ?? (plan.baseline_id === pair[0]?.id && plan.spec.parameter === draft?.parameter &&
+          plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.candidateChanges : undefined),
+        repeatReason: plan.spec.repeat_reason,
         reference: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.reference : undefined,
         applicability: plan.spec.source_kind === draft?.kind && plan.spec.source_index === draft?.index ? draft?.applicability : undefined}} />}
       <details onToggle={event => { if (event.currentTarget.open && runs.length === 0) void loadRuns(); }}>
@@ -145,8 +153,8 @@ export function ValidationPlans({ path, base, pair, checks, draft, allowTraining
   </section>;
 }
 
-function PlanEditor({ path, pair, options, origin, runs, busyLoading, loadRuns, more, done, cancel }: {
-  path: string; pair: SourcePair; options: Check[]; origin: PlanOrigin; runs: Run[];
+function PlanEditor({ path, base, pair, options, origin, runs, busyLoading, loadRuns, more, done, cancel }: {
+  path: string; base: string; pair: SourcePair; options: Check[]; origin: PlanOrigin; runs: Run[];
   busyLoading: boolean; loadRuns: () => void; more: boolean; done: () => void; cancel: () => void;
 }) {
   const byKey = new Map(options.map(item => [metricKey(item), item]));
@@ -157,6 +165,8 @@ function PlanEditor({ path, pair, options, origin, runs, busyLoading, loadRuns, 
   const [criterion, setCriterion] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<ExperimentHistory | null>(null);
+  const [repeatReason, setRepeatReason] = useState("");
   const hypothesis = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { hypothesis.current?.focus(); }, []);
   const unique = new Set([target, guard, otherGuard].filter(Boolean));
@@ -171,9 +181,16 @@ function PlanEditor({ path, pair, options, origin, runs, busyLoading, loadRuns, 
     const form = new FormData(event.currentTarget);
     setError(""); setBusy(true);
     try {
+      const baselineId = String(form.get("baseline"));
+      const parameter = String(form.get("parameter"));
+      const changes = readCandidateValue(parameter, String(form.get("candidateValue") || ""));
+      const previous = await checkHistory(base, baselineId, changes);
+      setHistory(previous);
+      if (previous.matches.length && repeatReason.trim().length < 3) return;
       await api(path, json("POST", {
-        source_kind: origin.kind, source_index: origin.index, baseline_id: form.get("baseline"),
-        hypothesis: form.get("hypothesis"), parameter: form.get("parameter"), controls: form.get("controls"), procedure: form.get("procedure") || null,
+        source_kind: origin.kind, source_index: origin.index, baseline_id: baselineId,
+        hypothesis: form.get("hypothesis"), parameter, candidate_changes: changes, repeat_reason: repeatReason.trim() || null,
+        controls: form.get("controls"), procedure: form.get("procedure") || null,
         criterion: form.get("criterion"), target: selectMetric(target), guards: [guard, otherGuard].filter(Boolean).map(selectMetric),
       }));
       done();
@@ -183,15 +200,18 @@ function PlanEditor({ path, pair, options, origin, runs, busyLoading, loadRuns, 
   const metricOptions = options.map(item => <option value={metricKey(item)} key={metricKey(item)}>{metricName(item)}</option>);
   const referenceOptions = [...pair, ...runs.filter(run => !pair.some(item => item.id === run.id))
     .map(run => ({id: run.id, name: run.run_id}))];
+  const resetHistory = () => { setHistory(null); setRepeatReason(""); };
   return <form className="research-editor validation-editor" onSubmit={save}>
     {origin.referenceNeedsRun && <p className="muted">原始基线没有记录 <code>{origin.parameter}</code>。可以先保存草案，跑完两组后在「关联新实验」里选择补跑的对照组。</p>}
     <label>要验证的假设<textarea ref={hypothesis} name="hypothesis" rows={2} defaultValue={origin.hypothesis} required minLength={3} maxLength={800} /></label>
     <div className="validation-grid">
-      <div><label>验证基线<select name="baseline" required defaultValue={pair[0]?.id}>
+      <div><label>验证基线<select name="baseline" required defaultValue={pair[0]?.id} onChange={resetHistory}>
         {referenceOptions.map(run => <option value={run.id} key={run.id}>{run.name}</option>)}</select></label>
         {(runs.length === 0 || more) && <button type="button" className="quiet" disabled={busyLoading} onClick={loadRuns}>
           {busyLoading ? "正在加载实验…" : "加载更多参考实验"}</button>}</div>
-      <label>只改一个参数<input name="parameter" defaultValue={origin.parameter} required pattern="[A-Za-z0-9][A-Za-z0-9_.\x2d]{0,95}" placeholder="class_weight" /></label>
+      <label>只改一个参数<input name="parameter" defaultValue={origin.parameter} onChange={resetHistory} required pattern="[A-Za-z0-9][A-Za-z0-9_.\x2d]{0,95}" placeholder="class_weight" /></label>
+      <label>候选参数值（JSON）<input name="candidateValue" onChange={resetHistory} required placeholder={'例如 "balanced" 或 0.2'}
+        defaultValue={origin.parameter ? JSON.stringify(origin.candidateChanges?.[origin.parameter]) : undefined} /></label>
       <label>目标指标<select value={target} onChange={event => setTarget(event.target.value)}>{metricOptions}</select></label>
       <label>守护指标<select value={guard} onChange={event => setGuard(event.target.value)}>{metricOptions}</select></label>
       <label>额外守护指标<select value={otherGuard} onChange={event => setOtherGuard(event.target.value)}><option value="">无</option>{metricOptions}</select></label>
@@ -202,8 +222,13 @@ function PlanEditor({ path, pair, options, origin, runs, busyLoading, loadRuns, 
       value={criterion ?? judgeDraft(origin, byKey.get(target), byKey.get(guard), byKey.get(otherGuard))}
       onChange={event => setCriterion(event.target.value)} /></label>
     {duplicate && <p className="muted">请选择不同的目标指标和守护指标。</p>}
+    <HistoryNotice base={base} result={history} />
+    {history?.matches.length ? <label>这次为什么要复跑<textarea value={repeatReason} rows={2} maxLength={800} required
+      onChange={event => setRepeatReason(event.target.value)} /></label> : null}
     {error && <p className="notice error" role="alert">{error}</p>}
-    <div className="inline"><button type="submit" className="primary" disabled={busy || duplicate}>{busy ? "正在保存…" : "保存验证计划"}</button>
+    <div className="inline"><button type="submit" className="primary" disabled={busy || duplicate ||
+      (!!history?.matches.length && repeatReason.trim().length < 3)}>
+      {busy ? "正在检查并保存…" : history?.matches.length ? "保存复跑计划" : "保存验证计划"}</button>
       <button type="button" className="quiet" onClick={cancel} disabled={busy}>取消</button></div>
   </form>;
 }
@@ -267,6 +292,9 @@ function AttemptResult({ path, base, attempt, refresh }: { path: string; base: s
     {attempt.changes.parameters.map(change => <p key={change.key}>参数 {change.key} · {show(change.before, change.before_present)} → {show(change.after, change.after_present)}</p>)}
     {!!attempt.changes.fixed_fields_changed.length && <p>其余变更 · {attempt.changes.fixed_fields_changed.join("、")}</p>}
     {attempt.changes.reference_preserves_evaluation === false && <p className="muted">新对照组与原报告的数据版本、测试划分或评估协议不同。</p>}
+    {attempt.changes.matches_planned_value === false && <p className="muted">实际候选配置与计划记录的值不同。</p>}
+    {!!attempt.changes.previous_runs?.length && <p>已有同配置运行 · {attempt.changes.previous_runs.map(run =>
+      <a key={run.id} className="history-run-link" href={runHref(base, run.id)}>{run.run_id}</a>)}</p>}
     {attempt.comparison_status && !attempt.can_decide && <p className="muted">口径、指标或单变量条件尚未核实，当前只能记录证据不足。</p>}
     {attempt.comparison_status && <a href={reviewHref(base, attempt.review_id)}>打开验证证据报告</a>}
     {attempt.verdict && <p role="status">已判读 · {outcomes[attempt.verdict]}。{attempt.notes}</p>}

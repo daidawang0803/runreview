@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, exampleReportHref, json, type PaperSource, type Run } from "./api";
+import { api, exampleReportHref, json, runHref, type PaperSource, type Run } from "./api";
 import { ResearchContext } from "./research-context";
 import { RunComparison } from "./run-comparison";
 
@@ -188,7 +188,7 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
     {!!available.length && <details className="panel workspace-details">
       <summary>已同步运行</summary>
       <ul className="research-runs" aria-label="已同步实验">
-        {available.map(run => <li key={run.id}><strong>{run.run_id}</strong><small>{run.id === pinned?.id ? "默认参照 · " : ""}{run.model}</small>
+        {available.map(run => <li key={run.id}><a href={runHref(base, run.id)}><strong>{run.run_id}</strong></a><small>{run.id === pinned?.id ? "默认参照 · " : ""}{run.model}</small>
           <span>{Object.entries(run.metrics).slice(0, 3).map(([key, value]) =>
             key + " " + Number(value).toLocaleString("zh-CN", { maximumFractionDigits: 4 })).join(" · ")}</span>
         </li>)}

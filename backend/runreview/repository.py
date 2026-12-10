@@ -47,7 +47,7 @@ class Repository:
     def store_run(self, project_id: str, run: Run, predictions: bytes | None):
         if run.project_id != project_id:
             raise Problem(422, "PROJECT_MISMATCH", "实验包的项目与当前项目不同。")
-        optional_fields = ("architecture", "task", "reproduces", "metric_definition_versions", "label_names")
+        optional_fields = ("architecture", "task", "reproduces", "metric_definition_versions", "label_names", "checkpoint_ref")
         manifest = run.model_dump(mode="json", exclude={name for name in optional_fields if getattr(run, name) is None})
         content_hash = digest(manifest)
         verified = known_split_fingerprint(predictions, run.task)

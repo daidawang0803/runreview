@@ -93,7 +93,12 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await literature.getByRole("button", { name: "搜索公开论文" }).click();
 
   await expect(planSection.getByLabel("Agent Goal 提示词")).toHaveCount(0);
-  await planSection.getByRole("button", { name: "生成 Agent 提示词" }).click();
+  const replayPurpose = "在预先选定的新训练种子上复跑，检查目标召回是否稳定。";
+  const history = planSection.getByRole("region", { name: "已有运行" });
+  await expect(history).toContainText("cnn-lstm-balanced");
+  await expect(planSection.getByRole("button", { name: "生成复跑提示词" })).toBeDisabled();
+  await planSection.getByLabel("这次为什么要复跑").fill(replayPurpose);
+  await planSection.getByRole("button", { name: "生成复跑提示词" }).click();
   const goal = planSection.getByLabel("Agent Goal 提示词");
   await expect(goal).toHaveValue(/验证基线：cnn-lstm-unweighted/);
   await expect(goal).toHaveValue(/只改一个因素：class_weight/);
@@ -102,6 +107,7 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(goal).toHaveValue(/复现信息从成功的执行记录逐字提取/);
   await expect(goal).toHaveValue(/另用工具读取已落盘的产物/);
   await expect(goal).toHaveValue(/方向不一致，稳定性待验证/);
+  await expect(goal).toHaveValue(new RegExp(replayPurpose));
   await planSection.getByRole("button", { name: "收起提示词" }).click();
   if (process.env.RUNREVIEW_DEMO_SCREENSHOT) {
     await diagnosis.screenshot({ path: process.env.RUNREVIEW_DEMO_SCREENSHOT, animations: "disabled" });
@@ -128,8 +134,12 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await expect(planSection.getByLabel("怎么判断是否支持")).toHaveValue(/验证集.*macro_f1/);
   await expect(planSection.getByLabel("验证基线").locator("option:checked")).toHaveText("cnn-lstm-unweighted");
   await planSection.getByRole("button", {name: "保存验证计划"}).click();
+  await expect(history).toContainText("cnn-lstm-balanced");
+  await expect(planSection.getByRole("button", { name: "保存复跑计划" })).toBeDisabled();
+  await planSection.getByLabel("这次为什么要复跑").fill(replayPurpose);
+  await planSection.getByRole("button", { name: "保存复跑计划" }).click();
   await expect(planSection.getByRole("heading", {name: /相同条件下复跑/})).toBeVisible();
-  await planSection.getByRole("button", { name: "生成 Agent 提示词" }).click();
+  await planSection.getByRole("button", { name: "生成复跑提示词" }).click();
   await expect(planSection.getByLabel("Agent Goal 提示词")).toHaveValue(/判读条件：验证集/);
   await expect(planSection.getByText("关联新实验", {exact: true})).toBeVisible();
 
@@ -170,6 +180,13 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await diagnosis.getByRole("link", {name: "查看来源报告"}).click();
   await expect(page).toHaveURL(sourceUrl);
   await expect(planSection.getByRole("heading", {name: "已保存的验证计划"})).toBeVisible();
+  await brief.getByRole("link", { name: "cnn-lstm-unweighted" }).click();
+  const record = page.getByRole("region", { name: "运行记录" });
+  await expect(record).toContainText("Macro-F1 35.80%");
+  await record.getByRole("button", { name: "回到这次实验继续" }).click();
+  await expect(record.getByText("当前默认参照")).toBeVisible();
+  await record.getByRole("link", { name: "打开科研工作台" }).click();
+  await expect(page.getByLabel("参照运行").locator("option:checked")).toHaveText("cnn-lstm-unweighted");
 });
 
 test("empty review history gives a reader an example and opens the project picker", async ({ page }) => {

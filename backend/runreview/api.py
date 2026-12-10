@@ -19,6 +19,7 @@ from .literature_brief import abstract_excerpts, summarize_papers
 from .preferences import COOKIE, Preferences
 from .report_markdown import render_markdown
 from .repository import Problem, Repository
+from .run_history import HistoryInput, candidate_history, run_history, run_record
 from .settings import Settings
 from .validation import AttemptInput, PlanInput, ValidationPlans, VerdictInput
 from .workspaces import WorkspaceSync, inside, load_profile
@@ -379,7 +380,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get(project + "/comparison-readiness")
     def comparison_readiness(project_id: Key, baseline_id: UUID, candidate_id: UUID):
-        return repo.comparison_readiness(project_id, str(baseline_id), str(candidate_id))
+        result = repo.comparison_readiness(project_id, str(baseline_id), str(candidate_id))
+        with repo.engine.connect() as conn:
+            return result | {"candidate_history": run_history(conn, project_id, str(candidate_id))}
+
+    @app.get(project + "/runs/{run_id}")
+    def get_run_record(project_id: Key, run_id: UUID):
+        with repo.engine.connect() as conn:
+            result = run_record(conn, project_id, str(run_id))
+        profile = current_workspace_profile(project_id)
+        return result | {"profile_version": profile.get("profile_version"), "default_run": profile.get("baseline_run_id")}
+
+    @app.post(project + "/experiment-history/check")
+    def check_experiment_history(project_id: Key, body: HistoryInput):
+        with repo.engine.connect() as conn:
+            return candidate_history(conn, project_id, str(body.baseline_id), body.candidate_changes)
 
     @app.get("/api/v1/reviews/{review_id}/location")
     def review_location(review_id: UUID):
