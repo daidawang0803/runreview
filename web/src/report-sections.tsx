@@ -1,64 +1,26 @@
 import { useState } from "react";
-import type { MetricDigest, ModelGraph, ModelProfile, ModelView, ReviewTarget } from "./api";
-
-const kinds = { input: "输入", preprocessing: "预处理", model: "模型组件", aggregation: "汇总", output: "输出" };
-
-function layout(graph: ModelGraph) {
-  const columns: string[][] = [];
-  const unplaced = new Set(graph.nodes.map(node => node.id));
-  while (unplaced.size) {
-    const ready = [...unplaced].filter(id => !graph.edges.some(edge => edge.target === id && unplaced.has(edge.source)));
-    if (!ready.length) break;
-    ready.forEach(id => unplaced.delete(id));
-    columns.push(ready);
-  }
-  const rows = Math.max(1, ...columns.map(column => column.length));
-  const positions = new Map<string, { x: number; y: number }>();
-  columns.forEach((column, i) => column.forEach((id, j) => {
-    positions.set(id, { x: 164 * i, y: 82 * j + 41 * (rows - column.length) });
-  }));
-  return { positions, width: 164 * columns.length - 24, height: 82 * rows - 12 };
-}
+import type { MetricDigest, ModelProfile, ModelView, ReviewTarget } from "./api";
+import { ModelFlow } from "./model-flow";
 
 export function ArchitectureSection({ architecture, targets }: {
   architecture?: { baseline: ModelView; candidate: ModelView } | null; targets: ReviewTarget[];
 }) {
   const [side, setSide] = useState<"candidate" | "baseline">("candidate");
   const view = architecture?.[side];
-  const graph = view?.graph;
-  const geometry = graph && layout(graph);
-  const flagged = new Set(side === "candidate" ? targets.map(target => target.node_id) : []);
+  const flagged = new Set(side === "candidate" ? targets.flatMap(target => target.node_id ? [target.node_id] : []) : []);
 
   return <section className="model-structure" aria-label="模型结构预览">
-    {architecture && <div className="panel-title inline" aria-label="切换模型">
-      <button aria-pressed={side === "baseline"} onClick={() => setSide("baseline")}>基线</button>
-      <button aria-pressed={side === "candidate"} onClick={() => setSide("candidate")}>候选</button>
-    </div>}
-    {view && <p className="model-label"><strong>{view.model}</strong> <code>{view.run_id}</code></p>}
-    {graph && geometry ? <div className="graph-scroll">
-      <div className="model-graph" style={{ width: geometry.width, height: geometry.height }} role="list" aria-label="模型数据流">
-        <div aria-hidden="true">{graph.edges.map(({ source, target }) => {
-          const a = geometry.positions.get(source)!;
-          const b = geometry.positions.get(target)!;
-          const rise = b.y - a.y;
-          const run = b.x - a.x - 140;
-          return <span className="graph-edge" key={`${source}-${target}`} style={{
-            left: a.x + 140, top: a.y + 35, width: Math.hypot(run, rise), transform: `rotate(${Math.atan2(rise, run)}rad)`,
-          }} />;
-        })}</div>
-        {graph.nodes.map(node => {
-          const position = geometry.positions.get(node.id)!;
-          const outgoing = graph.edges.filter(edge => edge.source === node.id).map(edge => graph.nodes.find(item => item.id === edge.target)?.label);
-          return <div role="listitem" id={`model-node-${node.id}`} key={node.id}
-            className={`graph-node ${flagged.has(node.id) ? "flagged" : ""}`}
-            title={outgoing.length ? `流向 ${outgoing.join("、")}` : undefined}
-            style={{ left: position.x, top: position.y }}>
-            <small>{kinds[node.kind]}{flagged.has(node.id) && <span> · 待复核</span>}</small>
-            <strong>{node.label}</strong>
-          </div>;
-        })}
+    {view && <div className="model-toolbar">
+      <div className="model-label" aria-live="polite"><h3>{view.model}</h3><code>{view.run_id}</code></div>
+      <div className="model-switch" role="group" aria-label="选择运行结构">
+        <button type="button" aria-pressed={side === "baseline"} onClick={() => setSide("baseline")}>基线</button>
+        <button type="button" aria-pressed={side === "candidate"} onClick={() => setSide("candidate")}>候选</button>
       </div>
-    </div> : <p className="empty muted">这次实验未提供组件结构。导入带有 <code>architecture</code> 的运行清单后即可查看。</p>}
+    </div>}
+    {view?.graph ? <ModelFlow graph={view.graph} flagged={flagged} /> : <div className="model-empty">
+      <strong>这次运行未记录模型结构</strong>
+      <p>在运行清单中提供 <code>architecture</code> 后，这里会显示组件和数据流向。</p>
+    </div>}
   </section>;
 }
 
