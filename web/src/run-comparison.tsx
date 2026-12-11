@@ -38,8 +38,9 @@ const explanations: Record<string, string> = {
 const sideTitle = { baseline: "参照运行", candidate: "本次运行" };
 const explain = (failure: unknown) => failure instanceof Error ? failure.message : "操作未完成，请重试。";
 
-export function RunComparison({ base, runs, loading = false, project, loadMore, loadingMore = false }: {
+export function RunComparison({ base, runs, loading = false, loadingError, retryLoading, project, loadMore, loadingMore = false }: {
   base: string; runs: Run[]; loading?: boolean; project?: ProjectOptions;
+  loadingError?: string; retryLoading?: () => void;
   loadMore?: () => void; loadingMore?: boolean;
 }) {
   const [baselineChoice, setBaselineChoice] = useState<string | null>(null);
@@ -95,32 +96,36 @@ export function RunComparison({ base, runs, loading = false, project, loadMore, 
 
   const cta = !project ? "生成复盘" : current?.data && current.data.status !== "comparable"
     ? "生成核对记录" : "生成实验复盘";
-  return <form className="panel run-comparison" onSubmit={event => {
+  return <form id="compare-runs" tabIndex={-1} className="panel run-comparison" onSubmit={event => {
     event.preventDefault(); void submit(project ? "research" : mode);
   }} aria-label="比较两次运行">
     <header className="comparison-header">
       <h2>比较两次运行</h2>
-      {loading ? <p className="muted" role="status">正在读取实验结果…</p> :
+      {loading ? <p className="muted" role="status">正在读取实验结果…</p> : loadingError && !choices.length ? null :
         <p className="muted">{loadMore ? "已显示" : "已识别"} {choices.length} 次运行</p>}
     </header>
+    {loadingError && <div className="notice error" role="alert">
+      <p>{choices.length ? "最近一次同步失败，仍可使用已显示的运行。" : "暂时无法读取运行记录。"} {loadingError}</p>
+      {retryLoading && <button type="button" className="quiet" onClick={retryLoading}>重试读取运行</button>}
+    </div>}
     {!!choices.length && <div className="comparison-pair">
-      <label>{project ? "参照运行" : "基线实验"}
-        <select value={baseline} disabled={!!action} aria-describedby={checkId} onChange={event => {
+      <div><label>{project ? "参照运行" : "基线实验"}
+        <select data-intent-focus value={baseline} disabled={!!action} aria-describedby={checkId + "-baseline"} onChange={event => {
           const next = event.target.value; setBaselineChoice(next); setError("");
           if (next === candidate) setCandidate("");
         }}>
           <option value="">选择参照运行</option>
           {choices.map(run => <option key={run.id} value={run.id}>{run.run_id}</option>)}
         </select>
-      </label>
-      <label>{project ? "本次运行" : "候选实验"}
-        <select value={candidate} disabled={!!action} aria-describedby={checkId} onChange={event => {
+      </label><small id={checkId + "-baseline"}>选作比较起点，例如当前认可的基线。</small></div>
+      <div><label>{project ? "本次运行" : "候选实验"}
+        <select value={candidate} disabled={!!action} aria-describedby={checkId + "-candidate"} onChange={event => {
           setCandidate(event.target.value); setError("");
         }}>
           <option value="">选择本次运行</option>
           {choices.filter(run => run.id !== baseline).map(run => <option key={run.id} value={run.id}>{run.run_id}</option>)}
         </select>
-      </label>
+      </label><small id={checkId + "-candidate"}>选择这次想检查变化的运行。</small></div>
     </div>}
     {loadMore && <button className="quiet" type="button" disabled={loadingMore} onClick={loadMore}>
       {loadingMore ? "正在读取…" : "加载更早的运行"}
@@ -130,9 +135,10 @@ export function RunComparison({ base, runs, loading = false, project, loadMore, 
         {current.error} <button className="quiet" type="button" onClick={() => {
           setCheck(null); setRetry(value => value + 1);
         }}>重新检查</button>
-      </p> : current.data && <PairReadiness check={current.data} /> : loading ? null :
-        choices.length >= 2 ? <p>选好参照运行和本次运行后，这里会显示比较条件。</p> : <p>
-          {project ? <>比较至少需要两次运行。把已完成的结果放进 <code>experiments/</code>，工作台会自动读取。</> :
+      </p> : current.data && <PairReadiness check={current.data} /> : loading || (loadingError && !choices.length) ? null :
+        choices.length >= 2 ? <p>{!baseline ? "先选参照运行，工作台会用它核对本次运行。" :
+          "选好本次运行后，工作台会核对两侧的测试样本和指标口径。"}</p> : <p>
+          {project ? <>{choices.length === 1 ? "还差一次运行。" : "比较至少需要两次运行。"}把已完成的结果放进 <code>experiments/</code>，工作台会自动读取。</> :
             "导入两次实验后即可比较。"}
         </p>}
     </div>

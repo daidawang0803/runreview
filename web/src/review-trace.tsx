@@ -14,7 +14,7 @@ export function ReviewTrace({ report, open, setOpen, evidence, paper }: {
   const [selection, setSelection] = useState(steps[0]?.id || "");
   const step = steps.find(item => item.id === selection) || steps[0];
   return <section id="review-trace" className="review-trace" tabIndex={-1} aria-label="复盘轨迹">
-    <button type="button" className="trace-toggle" aria-expanded={open} aria-controls="review-trace-content"
+    <button type="button" className="trace-toggle" data-section-disclosure aria-expanded={open} aria-controls="review-trace-content"
       onClick={() => setOpen(!open)}>
       <span>复盘轨迹</span><span aria-hidden="true">{open ? "收起" : "展开"}</span>
     </button>

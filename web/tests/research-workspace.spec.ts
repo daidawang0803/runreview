@@ -43,6 +43,9 @@ test("connected folder previews the selected pair before review and can save a d
   await page.getByLabel("参照运行").selectOption({ label: "forest-leaf5" });
   await page.getByLabel("本次运行").selectOption({ label: "forest-full" });
   await expect(page.getByText("可以比较", {exact: true})).toBeVisible();
+  await page.getByRole("button", {name: "刷新", exact: true}).click();
+  await expect(page.getByLabel("参照运行").locator("option:checked")).toHaveText("forest-leaf5");
+  await expect(page.getByLabel("本次运行").locator("option:checked")).toHaveText("forest-full");
   expect(await readFile(resolve(project, "project/profile.toml"), "utf8")).not.toContain("baseline_run_id");
   await start.click();
   await expect(page.getByRole("region", { name: "复盘摘要" }).getByRole("heading", {name: /Macro-F1/}))

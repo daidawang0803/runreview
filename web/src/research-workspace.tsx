@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exampleReportHref, json, runHref, type PaperSource, type Run } from "./api";
 import { ResearchContext } from "./research-context";
 import { RunComparison } from "./run-comparison";
@@ -17,19 +17,23 @@ export type Workspace = {
 type Workspaces = { enabled: boolean; model_available: boolean; workspaces: Workspace[]; metrics: Metric[] };
 const explain = (error: unknown) => error instanceof Error ? error.message : "操作暂时未完成";
 
-export function ResearchWorkspace({ current, onConnect, openPicker }: { current: string; onConnect: (id: string) => void; openPicker: boolean }) {
+export function ResearchWorkspace({ current, onConnect, openPicker, refreshToken }: {
+  current: string; onConnect: (id: string) => void; openPicker: boolean; refreshToken: number;
+}) {
   const [data, setData] = useState<Workspaces | null>(null);
   const [browse, setBrowse] = useState<Folders | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
+  const pickerHeading = useRef<HTMLHeadingElement>(null);
   const chosen = data?.workspaces.find(workspace => workspace.project_id === current);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const result = await api<Workspaces>("/research/workspaces", { signal });
-      if (!signal?.aborted) setData(result);
+      if (!signal?.aborted) { setData(result); setLoadError(""); }
     } catch (failure) {
-      if (!signal?.aborted) setError(explain(failure));
+      if (!signal?.aborted) setLoadError(explain(failure));
     }
   }, []);
 
@@ -38,7 +42,7 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
     void load(controller.signal);
     const timer = window.setInterval(() => void load(controller.signal), 2500);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [load]);
+  }, [load, refreshToken]);
 
   const folders = useCallback(async (directory = ".") => {
     setError("");
@@ -50,6 +54,7 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
 
   const canBrowse = data?.enabled === true;
   useEffect(() => { if (openPicker && canBrowse) void folders(); }, [openPicker, canBrowse, folders]);
+  useEffect(() => { if (browse) pickerHeading.current?.focus(); }, [browse]);
 
   async function link(directory: string) {
     setError("");
@@ -67,14 +72,20 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
     <div className="research-heading"><div><h1>{chosen?.profile.name || "科研工作台"}</h1>
       <p className="muted">{chosen ? "项目目录 " + chosen.directory : "连接已有的科研目录，选两次运行就能开始比较。"}</p></div>
       <div className="inline">
+        <button id="connect-project" className={chosen ? "" : "primary"} onClick={() => void folders()} disabled={busy || !canBrowse}
+          aria-expanded={!!browse} aria-controls={browse ? "folder-picker" : undefined}>连接项目目录</button>
         {!chosen && <a className="button" href={exampleReportHref} target="_blank" rel="noreferrer">打开示例报告</a>}
-        <button className={chosen ? "" : "primary"} onClick={() => void folders()} disabled={busy || !canBrowse}>连接项目目录</button>
       </div>
     </div>
+    {!data && !loadError && <p role="status" className="muted">正在读取项目目录…</p>}
+    {loadError && <p className="notice error" role="alert">{loadError} <button className="quiet" onClick={() => void load()}>重试读取目录</button></p>}
     {error && <p className="notice error" role="alert">{error}</p>}
     {data && !data.enabled && <p className="notice">本机目录尚未配置。请在启动配置中指定可以读取的项目父目录。</p>}
-    {browse && <section className="panel research-section" aria-label="选择项目目录">
-      <div className="panel-title"><h2>选择项目目录</h2><button className="quiet" onClick={() => setBrowse(null)}>关闭</button></div>
+    {browse && <section id="folder-picker" className="panel research-section" aria-label="选择项目目录">
+      <div className="panel-title"><h2 ref={pickerHeading} tabIndex={-1}>选择项目目录</h2><button className="quiet" onClick={() => {
+        setBrowse(null);
+        window.requestAnimationFrame(() => document.getElementById("connect-project")?.focus());
+      }}>关闭</button></div>
       <p className="muted">已授权目录 <code>{browse.directory}</code></p>
       {browse.directory !== "." && <button className="quiet" onClick={() => void folders(browse.directory.split("/").slice(0, -1).join("/") || ".")}>上一级</button>}
       <ul className="research-folders">{browse.folders.map(folder => <li key={folder.directory}>
@@ -92,18 +103,20 @@ export function ResearchWorkspace({ current, onConnect, openPicker }: { current:
       </li>)}</ul>
     </section>}
     {chosen && <WorkspaceOverview key={chosen.project_id} workspace={chosen} metrics={data?.metrics || []}
-      modelAvailable={data?.model_available === true} refresh={load} />}
+      modelAvailable={data?.model_available === true} refresh={load} refreshToken={refreshToken} />}
   </>;
 }
 
-function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
-  workspace: Workspace; metrics: Metric[]; modelAvailable: boolean; refresh: () => Promise<void>;
+function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh, refreshToken }: {
+  workspace: Workspace; metrics: Metric[]; modelAvailable: boolean; refresh: () => Promise<void>; refreshToken: number;
 }) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [olderRuns, setOlderRuns] = useState<Run[]>([]);
   const [olderOffset, setOlderOffset] = useState(50);
   const [olderDone, setOlderDone] = useState(false);
   const [loadingRuns, setLoadingRuns] = useState(true);
+  const [runsError, setRunsError] = useState("");
+  const [runsRetry, setRunsRetry] = useState(0);
   const [error, setError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const base = "/projects/" + encodeURIComponent(workspace.project_id);
@@ -115,14 +128,15 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
         const result = await api<Run[]>(base + "/runs", { signal: controller.signal });
         if (controller.signal.aborted) return;
         setRuns(result);
+        setRunsError("");
       } catch (failure) {
-        if (!controller.signal.aborted) setError(explain(failure));
+        if (!controller.signal.aborted) setRunsError(explain(failure));
       } finally { if (!controller.signal.aborted) setLoadingRuns(false); }
     };
     void fetchRuns();
     const timer = window.setInterval(() => void fetchRuns(), 2000);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [base]);
+  }, [base, refreshToken, runsRetry]);
 
   const profile = workspace.profile;
   const available = [...runs, ...olderRuns.filter(run => !runs.some(latest => latest.id === run.id))];
@@ -153,7 +167,8 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
 
   return <>
     {error && <p className="notice error" role="alert">{error}</p>}
-    <RunComparison base={base} runs={available} loading={loadingRuns}
+    <RunComparison base={base} runs={available} loading={loadingRuns} loadingError={runsError}
+      retryLoading={() => { setLoadingRuns(!available.length); setRunsRetry(value => value + 1); }}
       project={{ pinned, missingPin: pinned ? null : profile.baseline_run_id, modelStatus,
         profileVersion: profile.profile_version, saveBaseline: profile.profile_version ? saveBaseline : undefined }}
       loadMore={runs.length >= 50 && !olderDone ? () => void loadOlder() : undefined} loadingMore={loadingMore} />
@@ -161,7 +176,7 @@ function WorkspaceOverview({ workspace, metrics, modelAvailable, refresh }: {
       <summary>{workspace.issues.length} 个项目文件需要处理</summary>
       <ul>{workspace.issues.map((issue, index) => <li key={index}><code>{issue.path}</code> · {issue.message}</li>)}</ul>
     </details>}
-    {available.length < 2 && !loadingRuns && <section className="panel research-section">
+    {available.length < 2 && !loadingRuns && !runsError && <section className="panel research-section">
       <h2>让实验出现在这里</h2>
       <p>每次运行用一个单独目录，例如 <code>experiments/baseline/</code>。目录里放 <code>run.json</code>、<code>result.json</code> 或 <code>result.csv</code>。</p>
       <p className="muted">有逐样本预测时，把 <code>predictions.jsonl</code> 放在同一目录，就能查看错分去向。</p>

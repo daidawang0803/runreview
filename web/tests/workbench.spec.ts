@@ -50,16 +50,95 @@ test("import runs, investigate or fall back, inspect evidence, and approve", asy
     await expect(page.getByText(/min_samples_leaf 从 5 变为 1/).filter({visible: true}).first()).toBeVisible();
   }
   await page.getByText("指标与证据", {exact: true}).click();
-  await page.getByRole("button", { name: "召回率 label_1" }).click();
+  const evidenceButton = page.getByRole("button", { name: "召回率 label_1" });
+  const evidenceRoute = "**/evidence/*";
+  await page.route(evidenceRoute, route => route.fulfill({status: 503, json: {message: "测试用读取失败"}}));
+  await evidenceButton.click();
   const dialog = page.getByRole("dialog", { name: "查看证据" });
+  const retryEvidence = dialog.getByRole("button", {name: "重试读取证据"});
+  await expect(retryEvidence).toBeVisible();
+  await page.unroute(evidenceRoute);
+  await retryEvidence.click();
   await expect(dialog).toContainText("/slice_metrics/label_1");
   await expect(dialog).toContainText("逐样本预测已复算");
-  await dialog.getByRole("button", { name: "关闭" }).click();
-  await page.getByRole("button", { name: "标记已审核" }).click();
+  await expect(dialog.locator(".evidence-raw")).not.toHaveAttribute("open");
+  await dialog.getByText("查看原始数据").click();
+  await expect(dialog.locator("pre")).toContainText("artifact_sha256");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(evidenceButton).toBeFocused();
+  let releaseApproval = () => {};
+  const approvalGate = new Promise<void>(resolve => { releaseApproval = resolve; });
+  const approvalRoute = "**/approval";
+  await page.route(approvalRoute, async route => { await approvalGate; await route.continue(); });
+  await page.getByRole("button", { name: "标记已审核" }).focus();
+  await page.keyboard.press("Enter");
   await expect(headline.getByText("已审核", { exact: true })).toBeVisible();
+  const undo = headline.getByRole("button", {name: "撤销审核"});
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+  await expect(undo).toBeFocused();
+  releaseApproval();
+  await expect(headline.getByText("审核状态已保存。")).toBeVisible();
+  await page.unroute(approvalRoute);
   await page.reload();
   await expect(headline.getByText("已审核", { exact: true })).toBeVisible();
+
+  await page.route(approvalRoute, route => route.fulfill({status: 503, json: {message: "测试用保存失败"}}));
+  await undo.click();
+  await expect(headline.getByRole("alert")).toContainText("审核状态已恢复");
+  await expect(headline.getByText("已审核", { exact: true })).toBeVisible();
+  await page.unroute(approvalRoute);
+  await undo.click();
+  await expect(headline.getByText("已撤销审核。")).toBeVisible();
+  await page.reload();
+  await expect(headline.getByRole("button", {name: "标记已审核"})).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("report.png"), fullPage: true });
+});
+
+test("keyboard commands and returning to a filtered report work on a narrow screen", async ({ page }) => {
+  test.setTimeout(55_000);
+  await page.setViewportSize({width: 393, height: 700});
+  const id = await openProject(page, "keyboard");
+  await importRun(page, id, "forest-leaf5");
+  await importRun(page, id, "forest-full");
+  await review(page, "forest-leaf5", "forest-full", true);
+  const launcher = page.getByRole("button", {name: "搜索指令"});
+  await launcher.focus();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", {name: "工作台指令"});
+  const query = palette.getByRole("combobox", {name: "你想做什么？"});
+  await expect(query).toBeFocused();
+  await query.fill("无此命令");
+  await expect(palette.getByRole("status")).toContainText("没有匹配的指令");
+  await page.keyboard.press("Escape");
+  await expect(launcher).toBeFocused();
+
+  await page.keyboard.press("Control+k");
+  await query.fill("展开");
+  const timeline = palette.getByRole("option", {name: "展开执行时间线"});
+  await expect(timeline).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(timeline).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  const timelineHeading = page.getByText("执行时间线", {exact: true});
+  await expect(timelineHeading).toBeFocused();
+  await expect(page.locator("#execution-timeline")).toHaveAttribute("open");
+
+  await page.getByRole("link", {name: "返回复盘记录"}).click();
+  const search = page.getByRole("searchbox", {name: "搜索复盘"});
+  await search.fill("no-run");
+  await expect(page.getByText("没有匹配的复盘。可换一个运行名或状态。")).toBeVisible();
+  await page.getByRole("button", {name: "清除搜索"}).click();
+  await expect(search).toBeFocused();
+  await search.fill("forest-full");
+  const record = page.getByRole("link", {name: "forest-leaf5 → forest-full"});
+  await record.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", {name: "实验复盘"})).toBeVisible();
+  await page.getByRole("link", {name: "返回复盘记录"}).click();
+  await expect(search).toHaveValue("forest-full");
+  await expect(record).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("different test membership publishes a scope conflict with zero model calls", async ({ page }) => {
