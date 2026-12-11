@@ -35,6 +35,13 @@ test("public traffic demo traces a regression and lets a reader review it again 
   await page.getByText("模型结构图", { exact: true }).click();
   const flow = architecture.getByRole("list", { name: "模型数据流" });
   await expect(flow.getByRole("listitem")).toHaveCount(6);
+  const difference = architecture.getByRole("region", { name: "两次运行的差异" });
+  await expect(difference).toContainText("已记录的组件和连接一致");
+  const weight = difference.locator(".model-config > div").filter({ hasText: "class_weight" });
+  await expect(weight).toHaveCount(1);
+  await expect(weight).toContainText(/分类头.*基线.*uniform.*候选.*balanced/);
+  await expect(difference.locator(".model-config > div")).toHaveCount(1);
+  await expect(flow.locator('[data-model-node="head"]')).toContainText("参数变化");
   await expect(architecture.getByRole("button", { name: "候选", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(architecture.getByText("cnn-lstm-balanced", { exact: true })).toBeVisible();
   await architecture.getByRole("button", { name: "基线", exact: true }).click();

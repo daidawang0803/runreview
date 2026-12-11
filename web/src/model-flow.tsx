@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ModelGraph, ModelNode } from "./api";
 
-const kinds = { input: "输入", preprocessing: "预处理", model: "模型层", aggregation: "汇总", output: "输出" };
+export const modelNodeKinds = { input: "输入", preprocessing: "预处理", model: "模型组件", aggregation: "汇总", output: "输出" };
+export type ModelMark = "新增组件" | "候选移除" | "组件变化" | "连接变化" | "参数变化";
 
 function graphLayers(graph: ModelGraph) {
   const layers: ModelNode[][] = [];
@@ -17,7 +18,7 @@ function graphLayers(graph: ModelGraph) {
   return layers;
 }
 
-export function ModelFlow({ graph, flagged }: { graph: ModelGraph; flagged: Set<string> }) {
+export function ModelFlow({ graph, flagged, marks }: { graph: ModelGraph; flagged: Set<string>; marks: Map<string, Set<ModelMark>> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const flow = useRef<HTMLOListElement>(null);
   const layers = graphLayers(graph);
@@ -92,10 +93,13 @@ export function ModelFlow({ graph, flagged }: { graph: ModelGraph; flagged: Set<
       <ol className="model-flow" role="list" aria-label="模型数据流" data-horizontal={layers.length <= 6} ref={flow}>
         {layers.map((layer, rank) => <li className="model-stage" key={layer[0].id}>
           {layer.map(node => <div className="model-node" key={node.id} id={`model-node-${node.id}`}
-            data-model-node={node.id} data-layer={rank} data-kind={node.kind} data-flagged={flagged.has(node.id)}>
-            <div className="model-node-meta"><small>{kinds[node.kind]}</small>
+            data-model-node={node.id} data-layer={rank} data-kind={node.kind} data-flagged={flagged.has(node.id)}
+            data-changed={marks.has(node.id)}>
+            <div className="model-node-meta"><small>{modelNodeKinds[node.kind]}</small>
               {flagged.has(node.id) && <small className="model-node-flag">待复核</small>}</div>
             <strong>{node.label}</strong>
+            {marks.has(node.id) && <div className="model-node-marks">{[...marks.get(node.id)!].map(mark =>
+              <small key={mark}>{mark}</small>)}</div>}
           </div>)}
         </li>)}
       </ol>

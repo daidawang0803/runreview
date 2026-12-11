@@ -1,28 +1,4 @@
-import { useState } from "react";
-import type { MetricDigest, ModelProfile, ModelView, ReviewTarget } from "./api";
-import { ModelFlow } from "./model-flow";
-
-export function ArchitectureSection({ architecture, targets }: {
-  architecture?: { baseline: ModelView; candidate: ModelView } | null; targets: ReviewTarget[];
-}) {
-  const [side, setSide] = useState<"candidate" | "baseline">("candidate");
-  const view = architecture?.[side];
-  const flagged = new Set(side === "candidate" ? targets.flatMap(target => target.node_id ? [target.node_id] : []) : []);
-
-  return <section className="model-structure" aria-label="模型结构预览">
-    {view && <div className="model-toolbar">
-      <div className="model-label" aria-live="polite"><h3>{view.model}</h3><code>{view.run_id}</code></div>
-      <div className="model-switch" role="group" aria-label="选择运行结构">
-        <button type="button" aria-pressed={side === "baseline"} onClick={() => setSide("baseline")}>基线</button>
-        <button type="button" aria-pressed={side === "candidate"} onClick={() => setSide("candidate")}>候选</button>
-      </div>
-    </div>}
-    {view?.graph ? <ModelFlow graph={view.graph} flagged={flagged} /> : <div className="model-empty">
-      <strong>这次运行未记录模型结构</strong>
-      <p>在运行清单中提供 <code>architecture</code> 后，这里会显示组件和数据流向。</p>
-    </div>}
-  </section>;
-}
+import type { MetricDigest, ModelProfile, ModelView } from "./api";
 
 export function MetricSummary({ digest, profile, view, openEvidence }: {
   digest: MetricDigest; profile?: ModelProfile; view?: ModelView; openEvidence: (id: string) => void;

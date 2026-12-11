@@ -2,7 +2,8 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, exampleReportHref, json, reviewHref, runHref, type Check, type Evidence, type Project, type Review, type Row, type Rules, type Run, type Schedule } from "./api";
 import { EvaluationPage } from "./evaluation-page";
-import { ArchitectureSection, MetricSummary } from "./report-sections";
+import { MetricSummary } from "./report-sections";
+import { ArchitectureSection } from "./model-comparison";
 import { SampleReviewSection } from "./sample-review";
 import { ResearchWorkspace } from "./research-workspace";
 import { RunComparison } from "./run-comparison";
@@ -424,6 +425,7 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
   const pendingApproval = useRef<string | null>(null);
   const [ruleVersion, setRuleVersion] = useState<Rules | null>(null);
   const [traceOpen, setTraceOpen] = useState(false);
+  const [structureVisited, setStructureVisited] = useState(false);
   const path = `${base}/reviews/${id}`;
 
   useEffect(() => {
@@ -595,9 +597,12 @@ function ReviewPage({ base, id }: { base: string; id: string }) {
             </li>)}</ul>
             {report.next_actions.length > 0 && <ol className="actions">{report.next_actions.map(action => <li key={action}>{action}</li>)}</ol>}
           </details>}
-          {report && <details className="panel report-details">
+          {report && review && <details className="panel report-details" onToggle={event => {
+            if (event.currentTarget.open) setStructureVisited(true);
+          }}>
             <summary>模型结构图</summary>
-            <ArchitectureSection architecture={report.architecture} targets={report.metric_digest?.targets || []} />
+            {structureVisited && <ArchitectureSection base={base} baselineId={review.baseline_id} candidateId={review.candidate_id}
+              architecture={report.architecture} targets={report.metric_digest?.targets || []} />}
           </details>}
         <details className="panel report-details timeline" id="execution-timeline">
           <summary>执行时间线</summary>
