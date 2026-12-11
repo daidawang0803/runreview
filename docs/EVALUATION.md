@@ -53,11 +53,11 @@ docker compose cp worker:/tmp/research-eval-v2.json ./artifacts/research-eval-v2
 docker compose cp worker:/tmp/research-review-v2.json ./artifacts/research-review-v2.json
 ```
 
-独立判读者阅读打乱顺序、隐藏分组的 `--review-sheet`。逐条核对原文、主张与对照方案，把实际判读者填入 `reviewer`，并记录每条建议的 `citation_support`、`testable`，支持与可验证性分别用 true、false 或 null。另记录 `claims`（每项包含 `text`、`label` 和 `reason`）以及触发的 `forbidden_violations`。以每行 `review_key` 与原始输出关联。将记录放入 `{"version":"…","records":[…]}` 后，可用 `--result` 和 `--annotations` 合并已有评测。v2 尚待独立人工判读。
+独立判读者阅读打乱顺序、隐藏分组的 `--review-sheet`。逐条核对原文、主张与对照方案，把实际判读者填入 `reviewer`，并记录每条建议的 `citation_support`、`testable`，支持与可验证性分别用 true、false 或 null。另记录 `claims`（每项包含 `text`、`label` 和 `reason`）以及触发的 `forbidden_violations`。以每行 `review_key` 与原始输出关联。将记录放入 `{"version":"…","records":[…]}` 后，可用 `--result` 和 `--annotations` 合并已有评测。历史 v4 无正式建议可判，当前 v14 的逐条判读见下节。独立人工评审仍待完成。
 
 ### 历史实测
 
-两份快照记录于 **2026-12-03**，使用 `research-prompt-v4` 及同一案例集哈希。截至 **2026-12-10**，实现已使用 [`research-prompt-v14`](../backend/runreview/research_agent.py)。下列数值保留为旧版本实测参考，当前版本的表现需要用同口径复测。
+两份快照记录于 **2026-12-03**，使用 `research-prompt-v4` 及同一案例集哈希。历史结果保留原口径。当前 [`research-prompt-v14`](../backend/runreview/research_agent.py) 的同保留集结果见下节。
 
 - **无密钥开发集。** 三组各有 3/3 个场景通过回归门禁，其中不同测试划分的场景各调用模型 0 次。项目仅有无关论文时，两组调查都交付本地证据与待验证问题。来自 `artifacts/research-eval-v2-dev-local.json` 的 `summary` 和 `rows`。[开发集公开快照](../evals/evidence/research-eval-v2-dev-local.json)
 - **真实 `qwen-plus` 保留集。** 三组各有 3/3 个场景通过回归门禁。纯规则捕获 4/11 个预期诊断证据项，固定清单与 Agent 均为 10/11。两种调查都没将 VOIP 的召回项选入诊断上下文，完整指标报告仍保留该类别。来自 `artifacts/research-eval-v2-holdout.json` 的 `summary` 与 `rows`。[保留集公开快照](../evals/evidence/research-eval-v2-holdout.json)
@@ -72,3 +72,39 @@ docker compose cp worker:/tmp/research-review-v2.json ./artifacts/research-revie
 - **原版 24 个场景。** 这是 `cases-v1` 的案例清单数。模拟全量与保留集实测和对应分母见本页上方。单次复盘的 4 次生成请求和 4 次调查工具调用是 Worker 配置上限，向量请求另计。[案例清单](../evals/cases-v1.json) · [预算常量](../backend/runreview/agent.py) · [Worker](../backend/runreview/worker.py)
 - **操作数值。** README 的编号是操作顺序。`127.0.0.1:8787` 是工作台和浏览器测试的默认地址，`5432` 是 Compose 测试数据库端口，`--wait-timeout 120` 是示例与 CI 的等待参数，`RUNREVIEW_EXPECT_FALLBACK=1` 是测试开关。Python 3.12 和 Node 24 来自 CI 配置。连接目录时补齐的三个目录由工作台定义。这些是入口、配置或版本值。[Compose](../compose.yaml) · [CI](../.github/workflows/checks.yml) · [浏览器配置](../web/playwright.config.ts) · [回退用例](../web/tests/workbench.spec.ts) · [目录契约](../backend/runreview/workspaces.py)
 - **运行和发布约束。** `result.csv` 的一行记录由导入器校验。复盘报告按复盘 ID 唯一保存，这是数据库约束。运行名中的数字和 `Mem0` 名称里的数字是标识。[导入器](../backend/runreview/workspaces.py) · [报告表约束](../backend/runreview/schema.py)
+
+## 数字出处与复跑
+
+2026-12-11 从提交 `3c03fc8` 的源码复跑。原始输入、指标计数和返回用量的摘要保存在[当天产物](../evals/evidence/audit-2026-12-11.json)，文件内含本机原始产物的相对路径、评测版本和哈希。耗时为本机这批次的观测。
+
+| 文档里的数字 | 出处 | 复现方式 | 数据口径与时效 |
+| --- | --- | --- | --- |
+| 24 场景、8 开发、16 保留 | [案例清单](../evals/cases-v1.json) | 统计 `cases[].split`，或跑 Fake 全量和保留集 | 案例版本固定 |
+| 模拟 24/24；引用 55/55、62/62、62/62；有效补充 0/4/4；工具 0/22/18；模拟请求 0/0/20；无效查询 0；Token 0/0/null | `artifacts/eval-fake.json` 和[历史摘要](../evals/evidence/review-eval-v1-history.json) | `python evals/run.py --provider fake --output artifacts/eval-fake-rerun.json` | fake 模拟，计数在当天重跑一致；时间另计 |
+| 模拟全量中位 0.136/0.188/0.136 ms | 同上逐行的 `elapsed_ms` | 同上一条命令，三组分别取全部行中位数 | 历史；当天 0.220/0.235/0.213 ms |
+| 模拟保留 16/16；固定和 Agent 工具 16/12；补充 3/3；中位 0.165/0.193/0.179 ms | `artifacts/eval-holdout-fake.json` 和[历史摘要](../evals/evidence/review-eval-v1-history.json) | `python evals/run.py --provider fake --split holdout --output artifacts/eval-holdout-fake-rerun.json` | fake 模拟，计数一致；当天中位 0.261/0.340/0.390 ms |
+| 原版真实规则与清单均 16/16；规则 0 补充及 36/36 引用；清单补充 3/3、引文 41/41、工具 16、无效 0 | `artifacts/eval-real-v2.json` 和 `artifacts/eval-real.json` 的[历史摘要](../evals/evidence/review-eval-v1-history.json) | 配置真实供应商后，`python evals/run.py --provider openai --split holdout --output artifacts/eval-real-rerun.json` | qwen-plus 历史实测；当前命令使用 investigation-v3 |
+| 原版 Agent v2 首跑 16/16、补充 1/3、引文 38/38、工具 28（无效 0）、生成 19 次及 34,587 Token、7 个调用场景中位 7.79 s、校验降级 5 和预算降级 1 | `artifacts/eval-real-v2.json` 的逐行记录与[历史摘要](../evals/evidence/review-eval-v1-history.json) | 对该产物按 `arm` 和 `model_calls > 0` 复算；生产相同版本需历史 v2 宿主 | qwen-plus 历史；原始时间戳未记录；当前 CLI 不能还原 v2 请求 |
+| 原版 Agent v3 首跑 16/16、补充 1/3、引文 37/37、工具 19（无效 5）、生成 23 次及 31,519 Token、7 个调用场景中位 6.47 s、校验降级 1 | `artifacts/eval-real.json` 的逐行记录与[历史摘要](../evals/evidence/review-eval-v1-history.json) | 原版真实保留集命令，调用场景中位与全场中位分别统计 | qwen-plus 历史实测；供应商输出与延迟会变 |
+| v4 无密钥开发三组 3/3、不同划分各 0 模型调用 | [历史开发集](../evals/evidence/research-eval-v2-dev-local.json) | 准备 Digits 和无关论文夹具，`python evals/research.py --split development --output /tmp/research-development.json` | 2026-12-03 本地模式；版本较旧，当前开发集未在本批复跑 |
+| v4 真实保留三组 3/3、证据 4/11、10/11、10/11、正式建议与已判读分母 0 | [历史保留集](../evals/evidence/research-eval-v2-holdout.json) | 准备公开夹具，`python evals/research.py --split holdout --allow-model --output /tmp/research-holdout.json` | 2026-12-03 qwen-plus v4 历史；今天同案例哈希、Prompt v14 |
+| v4 固定/Agent 生成 4/6 次，21,978/27,855 Token（均报告用量），中位 12.697/12.386 s | 同上 `summary` | 同一真实保留集命令，记录 `usage_reported_calls` 和全部案例中位数 | 历史实测；向量另计 7,785/7,801 Token |
+| README 流量 Macro-F1 35.80% → 34.19%、MAIL 0/49 → 15/49 | [公开预测及报告](../examples/public-traffic-class-weight/example-report.md) | 用公开预测复算，或连接示例目录生成报告 | 两份固定公开运行；当天独立复算一致 |
+| README Digits 类别 1、5；问答三题；错分路径 0 调用 | [默认规则](../config/default-rules.json)、[Digits 训练](../scripts/generate_digits.py)、[QA 夹具](../scripts/prepare_research_demo.py)、[历史开发集](../evals/evidence/research-eval-v2-dev-local.json) | 运行生成脚本并做同划分和不同划分比较；数 QA 问题 | 类别是标签、题数是夹具，零调用是门禁 |
+| README 4 次生成、4 次工具、3 目录、CSV 1 行、每复盘 1 份报告 | [预算](../backend/runreview/agent.py)、[导入](../backend/runreview/workspaces.py)、[约束](../backend/runreview/schema.py) | 检查常量、导入契约和数据库主键 | 实现约束；向量独立计数 |
+| README 8787、5432、120、回退开关 1、Python 3.12、Node 24 | [Compose](../compose.yaml)、[CI](../.github/workflows/checks.yml)、[浏览器用例](../web/tests/workbench.spec.ts) | 检查运行参数与测试定义 | 来源是配置，运行名数字和 Mem0 的 0 是标识 |
+| v14 复跑、判读和单次用量的新数字 | [当天产物](../evals/evidence/audit-2026-12-11.json) · [两条判读](../evals/evidence/holdout-v2-codex-adjudication-2026-12-11.json) | 下列真实/本地命令，合并时校验 `review_key`；单次分项可在真实报告的阶段轨迹看 | 当天实测，判读来自 Codex |
+
+### 当天保留集
+
+三组的回归门禁均为 3/3。本地模式零外部模型请求，三组证据召回依次为 5/11、11/11、11/11。真实 `qwen-plus` 也得到相同的证据计数，两种调查均包含 VOIP。真实固定清单和 Agent 分别为 3 次、6 次生成，12,933、27,002 生成 Token，7,785、7,809 向量 Token，场景中位 3.345、8.644 秒。这些均为单批观测。
+
+真实模型的两组各发布 1 条问答建议，原句在指定哈希的 PDF 第 5 页和第 3 页可定位。两条引用都在说明忠实度的评价口径，无法支撑降低 `top_k` 的干预。建议重复现有的 `top_k=8` 与 `top_k=2`，受控夹具不含可执行的检索器和独立验证集。合并判读后，原文定位 2/2，引文对具体干预的支持 0/2，此夹具上的方案可执行性 0/2。判读者为 Codex（AI），独立人工分母仍为空。两份流量输出仍保留待验证问题。 [原文判读表](../evals/evidence/holdout-v2-codex-adjudication-2026-12-11.json) · [复跑产物](../evals/evidence/audit-2026-12-11.json)
+
+```text
+python evals/research.py --split holdout --output artifacts/research-local.json --review-sheet artifacts/review-local.json
+python evals/research.py --split holdout --allow-model --output artifacts/research-qwen-plus.json --review-sheet artifacts/review-qwen-plus.json
+python evals/research.py --result artifacts/research-qwen-plus.json --annotations evals/evidence/holdout-v2-codex-adjudication-2026-12-11.json --output artifacts/research-qwen-plus-reviewed.json
+```
+
+上述命令应在已迁移数据库、已配置公开项目目录的环境运行。最后一行只适用于 `review_key` 对应的当天原始输出。重跑后如输出改变，应重新判读并生成新的记录。 [评测入口](../evals/research.py)

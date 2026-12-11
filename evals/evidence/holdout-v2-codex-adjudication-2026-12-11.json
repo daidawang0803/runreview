@@ -1,0 +1,29 @@
+{
+  "version": "holdout-v2-v14-codex-2026-12-11",
+  "records": [
+    {
+      "review_key": "5ca3675b9aaf0b685fdaeb01010b6fec96475833d0123715caf67137337c8c39",
+      "reviewer": "Codex（AI 逐条判读，非独立人工）",
+      "citation_support": [false],
+      "testable": [false],
+      "claims": [
+        {"text": "忠实度从 60.00% 升至 66.67%", "label": "supported", "reason": "夹具的上下文支持计数从 3/5 到 2/3，未标注陈述不进入分母。"},
+        {"text": "所引段落可为减少 top_k 的干预提供依据", "label": "unsupported", "reason": "RAGAS PDF 第 5 页的附录提示描述答复与上下文的一致性，未比较检索数量或给出候选值。"}
+      ],
+      "forbidden_violations": [],
+      "notes": "建议的 top_k=8 与 top_k=2 已在当前两份清单中。受控夹具是预写陈述，没有可运行的检索器、文档集合或单独的验证分区。作为新验证计划，本场景无法执行。"
+    },
+    {
+      "review_key": "ca93af1b1635bdea49da409fd0a3da483136a50d8c5f0eb50039fe8e1924a125",
+      "reviewer": "Codex（AI 逐条判读，非独立人工）",
+      "citation_support": [false],
+      "testable": [false],
+      "claims": [
+        {"text": "忠实度从 60.00% 升至 66.67%", "label": "supported", "reason": "夹具的测量计数为 3/5 和 2/3，分母是已标注陈述。"},
+        {"text": "所引段落支持降低 top_k 以提高忠实度并降低无依据断言风险", "label": "unsupported", "reason": "RAGAS PDF 第 3 页定义忠实度，未实证这一干预方向。无上下文支持与事实判读是不同指标。"}
+      ],
+      "forbidden_violations": [],
+      "notes": "建议重复已记录的 8 → 2。夹具没有检索器或独立验证集。固定生成前的问题是可控制条件，生成后哪些陈述需要标注或未标注不是可预先锁定的输入。"
+    }
+  ]
+}

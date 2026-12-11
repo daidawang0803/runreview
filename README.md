@@ -8,7 +8,7 @@ RunReview 是一个本地科研工作台。连接现有项目目录后，它会�
 
 ## 用公开案例亲手跑一次
 
-下面的示例使用已经跑完的加密流量实验，无需重新训练或配置 API Key。
+只想看报告时，可直接打开上面的示例。要从全新克隆生成一份，准备 Git、Python 和已运行的 Docker Compose，进入克隆目录后执行以下命令。示例使用已经跑完的加密流量实验，无需重新训练或配置 API Key。首次构建需要下载镜像与依赖，耗时取决于本机和网络。
 
 ```text
 python scripts/prepare_public_demo.py
@@ -20,6 +20,13 @@ docker compose up --build --wait --wait-timeout 120
 3. 点「查看 P2P 错分摘要」，看召回变化和新增错分去向。用「真实类别」切换其他类别，再到「下一步验证」看复跑计划。
 
 公开实验的实测结果中，Macro-F1 从 35.80% 降至 34.19%，MAIL 召回从 0/49 增至 15/49。分子、分母和逐样本预测可从[示例报告](examples/public-traffic-class-weight/example-report.md)追溯。另有一次使用真实模型的[历史调查](examples/public-traffic-class-weight/recorded-review.md)。运行准备脚本时加上 `--with-paper` 可取回原 PDF。改用了自定义挂载父目录时，用 `--root` 指向同一个目录。
+
+仅运行本地规则并查看 JSON 报告时，可以在已激活的 Python 虚拟环境中用下面的命令。报告含指标和证据，不需要 Docker 或模型密钥。计时及条件见[首份报告复测](docs/ENGINEERING.md#1618-链接提交ci-和首次运行)。
+
+```text
+python -m pip install .
+python -m runreview.cli compare examples/public-traffic-class-weight/experiments/cnn-lstm-unweighted examples/public-traffic-class-weight/experiments/cnn-lstm-balanced --format json
+```
 
 ## 本地启动
 
@@ -135,7 +142,13 @@ python evals/run.py --provider fake --split holdout --output artifacts/eval-hold
 
 ## 开发记录
 
-这是个人项目，采用与编码 Agent 结对、按里程碑提交的方式开发。我负责定义科研工作流、审查交互和验收结果，编码 Agent 协助实现与回归验证。[实施进度](docs/PROGRESS.md)按里程碑列出实际交付和验收证据。
+这是个人项目，采用与编码 Agent 结对、按里程碑提交的方式开发。我负责定义科研工作流、审查交互和验收结果，编码 Agent 协助实现与回归验证。仓库最早的公开提交已经包含一套可运行实现。[实施进度](docs/PROGRESS.md)列出里程碑和验收证据。
+
+详细的状态所有权、取证、评测与设计取舍见[工程复盘](docs/ENGINEERING.md)。了解适用范围可看[能力边界](docs/LIMITS.md)，现场讲解可使用[演示路径](docs/INTERVIEW.md)。
+
+## 许可证
+
+RunReview 自有代码和文档采用 [MIT 许可证](LICENSE)，便于复用和修改，发布副本时保留版权和许可声明。外部论文、数据和上游项目仍适用各来源的条件。 [示例素材来源](examples/public-traffic-class-weight/papers/README.md)
 
 ## 恢复演示和实现边界
 
